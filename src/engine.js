@@ -139,11 +139,22 @@ function score(st) { return Math.floor(st.spent / 1000); }
 function pirateCap(st) { return 2 + Math.floor(Math.pow(score(st), 0.33)); }
 function clean(o) { for (const k in o) if (!(o[k] > 0)) delete o[k]; return o; }
 
-function makeOutpost(st, g, s, p, level) {
-  const b = pirateBase(level);
+const OTYPE = { raider: { n: 'Razziatori', f: 1, d: 1, loot: 1, bounty: 1, raid: 1 }, plunder: { n: 'Predoni di deuterio', f: 0.7, d: 0.8, loot: 1, bounty: 1, raid: 0.6 }, fortress: { n: 'Fortezza', f: 1.6, d: 1.6, loot: 2, bounty: 3, raid: 1.5 } };
+function typeFor(st, level, k) {
+  const h = hash4(st.seed, level, k.length, k.split(':').reduce((a, x) => a * 61 + (+x), 7)) % 100;
+  return level >= 5 && h < 6 ? 'fortress' : h < 24 ? 'plunder' : 'raider';
+}
+function baseOf(o) {
+  const b = pirateBase(o.level), t = OTYPE[o.type] || OTYPE.raider, out = { fleet: {}, def: {}, tech: b.tech };
+  for (const id in b.fleet) out.fleet[id] = Math.round(b.fleet[id] * t.f);
+  for (const id in b.def) out.def[id] = Math.round(b.def[id] * t.d);
+  return out;
+}
+function makeOutpost(st, g, s, p, level, type) {
+  const type_ = type || typeFor(st, level, key(g, s, p)), b = baseOf({ level, type: type_ });
   const o = {
-    key: key(g, s, p), g, s, p, level, fleet: Object.assign({}, b.fleet), def: Object.assign({}, b.def), away: {},
-    loot: { m: lootRate(level) * 8, c: lootRate(level) * 4, d: lootRate(level) * 1.5 }, lastT: st.t,
+    key: key(g, s, p), g, s, p, level, type: type_, fleet: Object.assign({}, b.fleet), def: Object.assign({}, b.def), away: {},
+    loot: { m: lootRate(level) * 8 * (OTYPE[type_].loot), c: lootRate(level) * 4 * OTYPE[type_].loot, d: lootRate(level) * 1.5 * OTYPE[type_].loot }, lastT: st.t,
     nextRaid: st.t + (60 + rnd(st) * 60) * H, nextUp: st.t + (24 + rnd(st) * 24) * H,
   };
   clean(o.fleet); clean(o.def);
@@ -152,7 +163,7 @@ function makeOutpost(st, g, s, p, level) {
 }
 function touch(st, o) {
   const dt = (st.t - o.lastT); if (dt <= 0) return; const dh = dt / H;
-  const base = pirateBase(o.level), lr = lootRate(o.level), cap = 60;
+  const base = baseOf(o), lr = lootRate(o.level) * (OTYPE[o.type] || OTYPE.raider).loot, cap = 60;
   o.loot.m = Math.min(lr * cap, o.loot.m + lr * dh); o.loot.c = Math.min(lr * cap / 2, o.loot.c + lr * dh / 2); o.loot.d = Math.min(lr * cap / 4, o.loot.d + lr * dh / 4);
   for (const grp of ['fleet', 'def']) {
     for (const id in base[grp]) {
@@ -307,6 +318,12 @@ function buildMoon(st, pid) {
   pl.bq.push({ id: 'moon', lvl: 1, cost: i.cost, start: null, end: null });
   if (pl.bq.length === 1) startBuild(st, pl);
   st.ver++; return { ok: true };
+}
+function massBuildTo(st, id, lvl) {
+  let n = 0; for (const pl of st.planets) { if (pl.moon || !BLD[id] || MOON_ONLY[id]) continue; let k = 0; while (buildInfo(st, pl, id).lvl < lvl && enqueueBuild(st, pl.id, id).ok) k++; n += k; } return n;
+}
+function massUnit(st, id, qty) {
+  let n = 0; for (const pl of st.planets) if (!pl.moon && enqueueUnit(st, pl.id, id, qty).ok) n++; return n;
 }
 function massBuild(st, id) {
   let n = 0; for (const pl of st.planets) if (enqueueBuild(st, pl.id, id).ok) n++; return n;
@@ -604,7 +621,7 @@ function doAttack(st, m, o, pl) {
   if (res.winner === 'a') {
     let capLeft = capacity(m.fleet); const got = { m: 0, c: 0, d: 0 };
     for (const k of RES) { const t = Math.min(Math.floor(o.loot[k]), capLeft); got[k] = t; capLeft -= t; }
-    m.cargo = got; m.bounty = { m: 5000 * o.level, c: 3000 * o.level, d: 1000 * o.level };
+    m.cargo = got; const bt = (OTYPE[o.type] || OTYPE.raider).bounty; m.bounty = { m: 5000 * o.level * bt, c: 3000 * o.level * bt, d: 1000 * o.level * bt };
     delete st.outposts[o.key]; delete st.intel[o.key]; st.cleared[o.key] = 1; st.stats.kills++;
     st.respawn.push(st.t + (48 + rnd(st) * 72) * H); st.respawn.sort((x, y) => x - y);
     lines.push('AVAMPOSTO ERADICATO! Il pianeta è di nuovo libero.');
@@ -640,7 +657,7 @@ function spawnRaid(st, o) {
   for (const id in fleet) { o.fleet[id] -= fleet[id]; addTo(o.away, id, fleet[id]); if (o.fleet[id] < 1e-9) delete o.fleet[id]; }
   const m = { id: st.nid++, side: 'e', type: 'raid', o: o.key, level: o.level, from: null, target: tp.id, to: { g: tp.g, s: tp.s, p: tp.p }, fleet, cargo: { m: 0, c: 0, d: 0 }, t0: st.t, dur, tArr: st.t + dur, tRet: null, phase: 'out' };
   st.missions.push(m);
-  o.nextRaid = st.t + (60 + rnd(st) * 60) * H / (1 + 0.03 * o.level);
+  o.nextRaid = st.t + (60 + rnd(st) * 60) * H * (OTYPE[o.type] || OTYPE.raider).raid / (1 + 0.03 * o.level);
   log(st, `ALLARME: flotta pirata da ${o.key} in rotta verso ${tp.name}!`, 'bad');
 }
 function handleRaid(st, m) {
@@ -669,7 +686,7 @@ function handleRaid(st, m) {
   let ok = 'neutral';
   if (res.winner === 'a') {
     let capLeft = capacity(m.fleet); const got = { m: 0, c: 0, d: 0 };
-    for (const k of RES) { const t = Math.min(Math.floor(pl.res[k] * 0.25), capLeft); got[k] = t; capLeft -= t; pl.res[k] -= t; }
+    for (const k of (o && o.type === 'plunder' ? ['d', 'c', 'm'] : RES)) { const t = Math.min(Math.floor(pl.res[k] * (o && o.type === 'plunder' && k === 'd' ? 0.5 : 0.25)), capLeft); got[k] = t; capLeft -= t; pl.res[k] -= t; }
     m.cargo = got; ok = 'bad'; st.stats.raidsLost++;
     lines.push(`I pirati hanno saccheggiato ${got.m} metallo, ${got.c} cristallo, ${got.d} deuterio.`);
   } else if (res.winner === 'd') { ok = 'good'; st.stats.raidsRepelled++; lines.push('Raid respinto! I pirati sono stati annientati.'); }
@@ -752,7 +769,7 @@ function empireTotals(st) {
 
 const api = {
   H, NG, NS, NP, RES, RN, BLD, TECH, SHIP, DEF, UNITS, SHIP_IDS, DEF_IDS, nameOf, newGame, advance, worldAt, tileState, dist, key,
-  planetById, planetAt, moonOf, colonyCount, fieldsOf, satEnergy, labPower, SAT, SAT_IDS, YARD_IDS, MOON, MOON_B, MOON_ONLY, DRIVE_BONUS, PHALANX_COST, buildAllowed, moonInfo, buildMoon, phalanxScan, phalanxRange, jumpFleet, jgCooldown, rates, energyInfo, solarNeeded, energyUse, energyGen, fusionDeut, capOf, empireFactor, labLevel, buildInfo, enqueueBuild, cancelBuild, massBuild, researchInfo, enqueueResearch, cancelResearch,
+  planetById, planetAt, moonOf, colonyCount, fieldsOf, satEnergy, labPower, SAT, SAT_IDS, YARD_IDS, MOON, MOON_B, MOON_ONLY, DRIVE_BONUS, PHALANX_COST, buildAllowed, moonInfo, buildMoon, phalanxScan, phalanxRange, jumpFleet, jgCooldown, rates, energyInfo, solarNeeded, energyUse, energyGen, fusionDeut, capOf, empireFactor, labLevel, buildInfo, enqueueBuild, cancelBuild, massBuild, massBuildTo, massUnit, OTYPE, baseOf, researchInfo, enqueueResearch, cancelResearch,
   unitInfo, unitCost, maxAffordable, enqueueUnit, cancelUnit, flightInfo, sendFleet, recall, maxSlots, usedSlots, shipSpeed, capacity,
   pirateBase, pirateCap, reachOf, threats, empireTotals, score, reqList, battle, canPay, valueOf,
 };

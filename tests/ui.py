@@ -1,0 +1,30 @@
+#!/usr/bin/env python3
+"""Test dell'interfaccia nel browser (Playwright): schede, scorciatoie, luna, riciclaggio, minacce, slot, tema, nessuno scorrimento orizzontale a 400 px.
+Uso: python3 tests/ui.py   (serve `pip install playwright` e un Chromium; prima lancia python3 build.py)"""
+import os, sys
+from playwright.sync_api import sync_playwright
+root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+page = next(p for p in (os.path.join(root, 'docs', 'index.html'), os.path.join(root, 'index.html')) if os.path.exists(p))
+fail = 0
+def ok(c, m):
+    global fail; print(('OK   ' if c else 'FAIL ') + m); fail += (not c)
+with sync_playwright() as p:
+    b = p.chromium.launch(); pg = b.new_context(viewport={'width': 1280, 'height': 900}).new_page()
+    errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.goto('file://' + page); pg.wait_for_timeout(500); pg.click('[data-act=close]'); pg.click('[data-act=pause]')
+    pg.evaluate("""()=>{const st=__game.st(),h=st.planets[0];st.tech.thy=7;h.res.m=9e6;h.res.c=3e6;h.res.d=5e5;h.b.br=10;h.b.by=5;h.fleet.n_rc=5;st.debris['1:25:3']={m:12000,c:5000};__game.renderAll()}""")
+    pg.click('[data-act=moon]'); pg.evaluate("()=>{const E=__game.E,st=__game.st();E.advance(st,st.t+7*3600);__game.renderAll()}")
+    ok(pg.evaluate("__game.st().planets.some(p=>p.moon)"), 'Luna costruita dalla Panoramica')
+    pg.evaluate("__game.act('fpre',{type:'recycle'},null)"); pg.evaluate("__game.act('tab',{id:'fleet'})")
+    pg.select_option('#f-pick', value='1:25:3:d'); pg.click('[data-act=fpre][data-type=recycle]'); pg.click('[data-act=send]')
+    ok(pg.evaluate("__game.st().missions.some(m=>m.type==='recycle')"), 'Missione di riciclaggio lanciata dall\'interfaccia')
+    for k, t in [('7', 'map'), ('8', 'thr'), ('9', 'rep'), ('0', 'emp'), ('1', 'over')]:
+        pg.keyboard.press(k); ok(pg.evaluate("__game.ui.tab") == t, f'Scorciatoia {k} apre {t}')
+    pg.click('[data-act=theme]'); ok(pg.evaluate("document.documentElement.dataset.theme") == 'light', 'Tema chiaro')
+    pg.click('[data-act=menu]'); pg.click('[data-act=slotsave][data-i="1"]'); ok(pg.evaluate("!!localStorage.getItem('frontiera-stellare-v1-s1')"), 'Slot di salvataggio')
+    pg.click('[data-act=close]')
+    pg.set_viewport_size({'width': 400, 'height': 800})
+    for t in ['over', 'build', 'res', 'yard', 'def', 'fleet', 'map', 'thr', 'rep', 'emp']:
+        pg.evaluate(f"__game.act('tab',{{id:'{t}'}})"); ok(pg.evaluate("document.documentElement.scrollWidth") <= 400, f'Nessuno scorrimento orizzontale a 400px: {t}')
+    ok(not errs, 'Nessun errore JavaScript ' + str(errs)); b.close()
+sys.exit(1 if fail else 0)

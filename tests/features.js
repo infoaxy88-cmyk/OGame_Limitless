@@ -93,5 +93,19 @@ st = rich(51); h = st.planets[0]; const c3 = Object.assign({}, h, { id: 777, b: 
 const p0 = E.labPower(st); st.tech.tri = 1; ok(E.labPower(st) === p0 + 8 && p0 === 10, 'Rete intergalattica: somma dei due migliori laboratori');
 st.tech.tpl = 0; E.advance(st, st.t + 1); const m0 = E.rates(st, h).ph.m; st.tech.tpl = 10; E.advance(st, st.t + 1); ok(E.rates(st, h).ph.m > m0, 'Tecnologia al plasma aumenta la produzione');
 
+/* ---- tipi di pirati e code di massa ---- */
+{
+  const stt = E.newGame(5); const types = new Set(Object.values(stt.outposts).map(o => o.type));
+  ok(types.has('raider') && types.has('plunder'), 'Esistono avamposti razziatori e predoni');
+  const stf = E.newGame(6), pb = E.pirateBase(10); const mk = (t) => { const o = Object.values(stf.outposts)[0]; o.type = t; o.level = 10; return E.baseOf(o); };
+  const bf = mk('fortress'), bp = mk('plunder');
+  ok(bf.fleet.n_fl > pb.fleet.n_fl && bp.fleet.n_fl < pb.fleet.n_fl, 'Fortezza più forte, predoni più deboli del livello base');
+  ok(E.OTYPE.fortress.bounty === 3, 'La taglia della fortezza è tripla');
+  const sm = E.newGame(7); const a = sm.planets[0]; a.res = { m: 1e9, c: 1e9, d: 1e9 };
+  sm.planets.push(Object.assign({}, a, { id: 55, name: 'B', s: 26, p: 3, b: {}, bq: [], sq: [], fleet: {}, def: {}, res: { m: 1e9, c: 1e9, d: 1e9 } }));
+  const n = E.massBuildTo(sm, 'bm', 3); ok(n === 6 && sm.planets.every(p => p.bq.filter(q => q.id === 'bm').length === 3), 'Porta tutte le colonie a livello 3 (6 code)');
+  sm.planets.forEach(p => { p.b.br = 3; p.b.by = 3; }); ok(E.massUnit(sm, 'd_rl', 5) === 2, 'Costruisci unità su tutte le colonie');
+}
+
 console.log(fail ? `\n${fail} CONTROLLI FALLITI` : '\nTutti i controlli superati');
 process.exit(fail ? 1 : 0);

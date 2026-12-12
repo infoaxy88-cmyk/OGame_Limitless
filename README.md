@@ -23,6 +23,11 @@ La partita si salva da sola nel browser (`localStorage`). Dal menu puoi esportar
 - **Detriti**: le battaglie lasciano un campo di detriti, raccoglibile con le Riciclatrici (missione Riciclaggio).
 - **Naniti**: la Fabbrica di naniti dimezza i tempi di costruzione per livello.
 - **Obiettivi**: la Missione in Panoramica è una lista di 18 traguardi; quelli raggiunti non ricompaiono.
+- **Pirati di tre tipi**: Razziatori (equilibrati), Predoni di deuterio (più deboli, raid frequenti che rubano soprattutto carburante), Fortezze (molto forti, bottino doppio e taglia tripla).
+- **Minacce**: la scheda Minacce confronta la forza di ogni colonia con le incursioni in volo o con la stima dei pirati nel raggio.
+- **Code di massa**: in Impero puoi accodare un edificio fino a un livello, o una quantità di unità, su tutte le colonie.
+- **Obiettivi ripetibili**: finita la lista di 18 traguardi parte una serie di sfide (avamposti eradicati, colonie).
+- **Interfaccia**: mappa a griglia del sistema, filtri e pulizia dei rapporti, tema chiaro/scuro, scorciatoie (1-9 e 0 per le schede, [ ] per le colonie, P pausa, ? aiuto), 3 slot di salvataggio, migrazione dei vecchi salvataggi.
 - **Tempo**: velocità da pausa a x1000 (predefinita x100). A pagina chiusa il tempo scorre a x10, fino a 7 giorni di gioco, con un riepilogo al ritorno.
 
 ## Struttura
@@ -63,6 +68,12 @@ node tests/bot.js 7 1500 full 12        # partita automatica: seed, ore di gioco
 
 ```
 node tests/features.js                  # copertura di edifici, ricerche, navi, difese, lune, falange, portale, naniti, riciclaggio
+```
+
+Test dell'interfaccia (serve Playwright con Chromium, dopo `python3 build.py`):
+
+```
+python3 tests/ui.py
 ```
 
 Il motore è deterministico: salvando e ricaricando lo stato si ottiene lo stesso sviluppo.

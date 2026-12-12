@@ -5,11 +5,11 @@ const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || d
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const KIND = { terra: 'Terrestre', ocean: 'Oceanico', desert: 'Desertico', lava: 'Vulcanico', ice: 'Ghiacciato', gas: 'Gassoso', moon: 'Luna' };
 const TYPES = { attack: 'Attacco', spy: 'Spionaggio', colonize: 'Colonizzazione', transport: 'Trasporto', deploy: 'Schieramento', recycle: 'Riciclaggio' };
-const TABS = [['over', 'Panoramica'], ['build', 'Edifici'], ['res', 'Ricerca'], ['yard', 'Cantiere'], ['def', 'Difese'], ['fleet', 'Flotte'], ['map', 'Mappa'], ['rep', 'Rapporti'], ['emp', 'Impero']];
+const TABS = [['over', 'Panoramica'], ['build', 'Edifici'], ['res', 'Ricerca'], ['yard', 'Cantiere'], ['def', 'Difese'], ['fleet', 'Flotte'], ['map', 'Mappa'], ['thr', 'Minacce'], ['rep', 'Rapporti'], ['emp', 'Impero']];
 const WAR = ['n_fl', 'n_fp', 'n_cr', 'n_bs', 'n_bc', 'n_bm', 'n_ds', 'n_dst'];
 
 let st, last = Date.now(), lastVer = -1, saveAt = 0, pending = false, pressing = false;
-const ui = { tab: 'over', sel: 1, speed: 100, paused: false, mapG: 1, mapS: 25, open: {}, qty: {}, seen: 0, massSel: 'bm', welcomed: false };
+const ui = { theme: 'dark', repF: 'all', mapP: 0, massLvl: 5, massQ: 10, massU: 'd_rl', tab: 'over', sel: 1, speed: 100, paused: false, mapG: 1, mapS: 25, open: {}, qty: {}, seen: 0, massSel: 'bm', welcomed: false };
 const F = { m: false, jt: 0, ships: {}, g: 1, s: 27, p: 5, type: 'attack', spd: 100, cargo: { m: 0, c: 0, d: 0 } };
 
 /* ---------- utilità ---------- */
@@ -28,11 +28,15 @@ const sg = n => (n >= 0 ? '+' : '−') + fmt(Math.abs(n));
 const dist2 = (a, b) => E.dist(a, b);
 
 /* ---------- salvataggio ---------- */
-function snapshot() { return JSON.stringify({ v: 1, real: Date.now(), speed: ui.speed, paused: ui.paused, sel: ui.sel, seen: ui.seen, st }, (k, v) => k[0] === '_' ? undefined : v); }
+function snapshot() { return JSON.stringify({ v: 2, real: Date.now(), speed: ui.speed, paused: ui.paused, sel: ui.sel, seen: ui.seen, st }, (k, v) => k[0] === '_' ? undefined : v); }
 function save() { try { localStorage.setItem(SAVE, snapshot()); } catch (e) { } }
-function parseSave(raw) { const d = JSON.parse(raw); if (!d || !d.st || !Array.isArray(d.st.planets) || !d.st.outposts) throw new Error('Salvataggio non valido'); return d; }
-function apply(d) { st = d.st; ui.speed = d.speed || 100; ui.paused = !!d.paused; st.debris = st.debris || {}; st.goals = st.goals || {}; ui.sel = d.sel || 1; ui.seen = d.seen || 0; if (!E.planetById(st, ui.sel)) ui.sel = st.planets[0].id; const p = P(); ui.mapG = p.g; ui.mapS = p.s; }
+function parseSave(raw) { const d = JSON.parse(raw); if (!d || !d.st || !Array.isArray(d.st.planets) || !d.st.outposts) throw new Error('Salvataggio non valido'); d.old = (d.v || 1) < 2; return d; }
+function migrate(s) { s.debris = s.debris || {}; s.goals = s.goals || {}; s.cleared = s.cleared || {}; s.respawn = s.respawn || []; for (const p of s.planets) { p.b = p.b || {}; p.bq = p.bq || []; p.sq = p.sq || []; p.fleet = p.fleet || {}; p.def = p.def || {}; } for (const k in s.outposts) s.outposts[k].type = s.outposts[k].type || 'raider'; }
+function apply(d) { st = d.st; ui.speed = d.speed || 100; ui.paused = !!d.paused; migrate(st); ui.sel = d.sel || 1; ui.seen = d.seen || 0; if (!E.planetById(st, ui.sel)) ui.sel = st.planets[0].id; const p = P(); ui.mapG = p.g; ui.mapS = p.s; }
 function fresh() { st = E.newGame(); E.advance(st, 1); ui.sel = 1; ui.seen = 0; ui.mapG = 1; ui.mapS = 25; ui.tab = 'over'; F.ships = {}; }
+
+/* ---------- tema ---------- */
+function setTheme(t) { ui.theme = t === 'light' ? 'light' : 'dark'; document.documentElement.dataset.theme = ui.theme; try { localStorage.setItem('frontiera-theme', ui.theme); } catch (e) { } }
 
 /* ---------- consigli ---------- */
 const GOALS = [
@@ -58,7 +62,14 @@ const GOALS = [
 function hint() {
   const h = st.planets[0]; st.goals = st.goals || {}; let done = 0, cur = null;
   for (const g of GOALS) { if (!st.goals[g[0]] && g[2](h)) st.goals[g[0]] = 1; if (st.goals[g[0]]) done++; else if (!cur) cur = g[1]; }
-  return { txt: cur || 'Tutti gli obiettivi raggiunti. Continua a espandere l\'impero e a ripulire la frontiera.', done, total: GOALS.length };
+  let lab = `Missione ${done}/${GOALS.length}`;
+  if (!cur) {
+    let n = st.goals.rk || 0; const kills = st.stats.kills, cc = E.colonyCount(st);
+    while (kills >= 5 * (n + 1) && cc >= 4 + 2 * (n + 1)) n++;
+    st.goals.rk = n; lab = `Sfida ${n + 1}`;
+    cur = kills < 5 * (n + 1) ? `Eradica ${5 * (n + 1)} avamposti pirata in totale (finora ${kills}).` : `Raggiungi ${4 + 2 * (n + 1)} colonie (ora ${cc}).`;
+  }
+  return { txt: cur, lab, done, total: GOALS.length };
 }
 
 /* ---------- HUD, avvisi, laterale ---------- */
@@ -72,7 +83,7 @@ function renderHud() {
 }
 function renderCtl() {
   const sp = [1, 10, 100, 1000].map(x => `<button class="btn sm ${!ui.paused && ui.speed === x ? 'on' : ''}" data-act="speed" data-v="${x}">x${x}</button>`).join('');
-  $('#ctl').innerHTML = `<div class="grp"><button class="btn sm ${ui.paused ? 'on' : 'ghost'}" data-act="pause">${ui.paused ? 'PAUSA' : 'II'}</button>${sp}</div><div class="grp"><button class="btn sm ghost" data-act="help">AIUTO</button><button class="btn sm ghost" data-act="menu">MENU</button></div>`;
+  $('#ctl').innerHTML = `<div class="grp"><button class="btn sm ${ui.paused ? 'on' : 'ghost'}" data-act="pause">${ui.paused ? 'PAUSA' : 'II'}</button>${sp}</div><div class="grp"><button class="btn sm ghost" data-act="theme" title="Cambia tema chiaro/scuro">${ui.theme === 'light' ? 'Tema scuro' : 'Tema chiaro'}</button><button class="btn sm ghost" data-act="help">AIUTO</button><button class="btn sm ghost" data-act="menu">MENU</button></div>`;
 }
 function renderAlerts() {
   const inc = st.missions.filter(m => m.side === 'e' && m.phase === 'out').sort((a, b) => a.tArr - b.tArr);
@@ -95,10 +106,11 @@ function renderLog() {
 }
 
 /* ---------- schede ---------- */
+const otn = o => `<span class="dim">${(E.OTYPE[o.type] || E.OTYPE.raider).n}</span>`;
 function threatRow(o, pl) {
   const it = st.intel[o.key];
   const info = it ? `Spiato ${dur(st.t - it.t)} fa: ${it.fleet ? 'flotta ' + shipList(it.fleet) : 'flotta ?'} · ${it.def ? 'difese ' + shipList(it.def) : 'difese ?'}` : 'Non ancora spiato';
-  return `<div class="slot"><span class="ic">${ico('p_base', 3)}</span><span class="tx"><b style="font-weight:700">LIV ${o.level}</b> [${o.key}] · raggio ${E.reachOf(o)} sistemi · dist. ${fmt(dist2(pl, o))}<br><span class="dim">${info}</span></span><span class="ac"><button class="btn sm" data-act="goto" data-g="${o.g}" data-s="${o.s}" data-p="${o.p}" data-type="spy">SPIA</button><button class="btn sm red" data-act="goto" data-g="${o.g}" data-s="${o.s}" data-p="${o.p}" data-type="attack">ATTACCA</button></span></div>`;
+  return `<div class="slot"><span class="ic">${ico('p_base', 3)}</span><span class="tx"><b style="font-weight:700">LIV ${o.level}</b> ${otn(o)} [${o.key}] · raggio ${E.reachOf(o)} sistemi · dist. ${fmt(dist2(pl, o))}<br><span class="dim">${info}</span></span><span class="ac"><button class="btn sm" data-act="goto" data-g="${o.g}" data-s="${o.s}" data-p="${o.p}" data-type="spy">SPIA</button><button class="btn sm red" data-act="goto" data-g="${o.g}" data-s="${o.s}" data-p="${o.p}" data-type="attack">ATTACCA</button></span></div>`;
 }
 function queuesHTML(pl) {
   let h = '';
@@ -141,7 +153,7 @@ function moonOverTab(pl) {
     const ready = (pl.jgReady || 0) <= st.t;
     jg = `<div class="panel"><h2>Portale iperspaziale</h2><p>Stato: ${ready ? '<b class="good">pronto</b>' : `in ricarica ${cd(pl.jgReady)}`}</p><p class="dim">Per saltare vai in Flotte: scegli le navi e la luna di arrivo (anch'essa con un portale).</p></div>`;
   }
-  return `<div class="hint">${ico('star', 2)}<span><b>Missione ${hn.done}/${hn.total}</b>${esc(hn.txt)}</span></div>
+  return `<div class="hint">${ico('star', 2)}<span><b>${hn.lab}</b>${esc(hn.txt)}</span></div>
   <div class="cols"><div class="panel"><h2>Luna</h2><div class="planet-head">${plimg('moon', pl.v || 0, 96)}<div><input class="name" type="text" id="pname" data-in="rename" value="${esc(pl.name)}" maxlength="22" aria-label="Nome della luna"><p class="dim" style="margin:6px 0 2px">[${pl.g}:${pl.s}:${pl.p}] · luna di ${esc(par ? par.name : '?')}</p><p style="margin:2px 0">Campi ${used}/${E.fieldsOf(pl)}${pl.b.lb ? '' : ' · costruisci la Base lunare per averne altri'}</p></div></div>
   <h3 style="margin:8px 0 6px;color:var(--yel)">Scorte</h3><div class="prod">${rs}</div><p class="dim">Le lune non producono risorse: porta qui i trasporti.</p></div>
   <div class="stack"><div class="panel"><h2>In costruzione</h2>${queuesHTML(pl)}</div><div class="panel"><h2>Flotta e difese qui</h2><p>${shipList(pl.fleet)}</p><p>${shipList(pl.def)}</p></div></div></div>${ph}${jg}`;
@@ -151,7 +163,7 @@ function overTab() {
   const r = pl._r || E.rates(st, pl), used = Object.values(pl.b).reduce((a, b) => a + b, 0), ef = E.empireFactor(st), hn = hint();
   const th = E.threats(st, pl).sort((a, b) => dist2(pl, a) - dist2(pl, b));
   const row = (k, nm) => { const cap = E.capOf(pl, k), f = pl.res[k] / cap; return `<span><i class="dot ${k}"></i> ${nm}</span><div class="bar ${f >= 1 ? 'full' : f > .9 ? 'hi' : ''}"><i style="width:${Math.min(100, f * 100)}%"></i></div><span>${sg(r.ph[k])}/h</span>`; };
-  return `<div class="hint">${ico('star', 2)}<span><b>Missione ${hn.done}/${hn.total}</b>${esc(hn.txt)}</span></div>
+  return `<div class="hint">${ico('star', 2)}<span><b>${hn.lab}</b>${esc(hn.txt)}</span></div>
   <div class="cols"><div class="panel"><h2>Pianeta</h2><div class="planet-head">${plimg(pl.kind, pl.v, 96)}<div><input class="name" type="text" id="pname" data-in="rename" value="${esc(pl.name)}" maxlength="22" aria-label="Nome del pianeta"><p class="dim" style="margin:6px 0 2px">[${pl.g}:${pl.s}:${pl.p}] · ${KIND[pl.kind]} · ${pl.temp}°C</p><p style="margin:2px 0">Campi ${used}/${E.fieldsOf(pl)}</p></div></div>
   <h3 style="margin:8px 0 6px;color:var(--yel)">Produzione</h3><div class="prod">${row('m', 'Metallo')}${row('c', 'Cristallo')}${row('d', 'Deuterio')}</div>
   ${ef < 1 ? `<p class="warn">Gestione impero: produzione e ricerca al ${Math.round(ef * 100)}%.</p>` : ''}</div>${energyPanel(pl, r)}</div>
@@ -228,7 +240,7 @@ function updFleetSummary() {
   const pl = P(), fl = selFleet(), to = { g: F.g, s: F.s, p: F.p, m: F.m }, ts = E.tileState(st, to.g, to.s, to.p), fi = E.flightInfo(st, fl, pl, to, F.spd);
   let tdesc = '<span class="dim">Coordinate non valide</span>';
   if (ts === 'own') { const t = E.planetAt(st, to.g, to.s, to.p, F.m); tdesc = t ? `<span class="good">${t.moon ? 'Tua luna' : 'Tuo pianeta'}: ${esc(t.name)}</span>` : '<span class="bad">Nessuna luna a queste coordinate</span>'; }
-  else if (ts === 'pirate') { const o = st.outposts[E.key(to.g, to.s, to.p)]; tdesc = `<span class="bad">Avamposto pirata livello ${o.level}</span>`; }
+  else if (ts === 'pirate') { const o = st.outposts[E.key(to.g, to.s, to.p)]; tdesc = `<span class="bad">Avamposto pirata livello ${o.level}</span> ${otn(o)}`; }
   else if (ts === 'free') { const w = E.worldAt(st, to.g, to.s, to.p); tdesc = `<span class="cyan" style="color:var(--cyan)">Pianeta libero: ${KIND[w.kind]}, ${w.temp}°C, ${w.fields} campi</span>`; }
   else if (ts === 'void') tdesc = '<span class="dim">Spazio vuoto</span>';
   const deb = st.debris[E.key(to.g, to.s, to.p)];
@@ -248,7 +260,7 @@ function fleetTab() {
   const pl = P(), ids = E.SHIP_IDS.filter(id => (pl.fleet[id] || 0) > 0);
   const near = Object.values(st.outposts).filter(o => o.g === pl.g).sort((a, b) => dist2(pl, a) - dist2(pl, b)).slice(0, 12);
   const opt = (g, s, p, nm, x) => `<option value="${g}:${s}:${p}${x ? ':' + x : ''}">${nm}</option>`;
-  const pick = `<option value="">Scegli una destinazione…</option><optgroup label="Pirati vicini">${near.map(o => opt(o.g, o.s, o.p, `Pirati liv ${o.level} [${o.key}]`)).join('')}</optgroup><optgroup label="Tue colonie">${st.planets.filter(p => p.id !== pl.id).map(p => opt(p.g, p.s, p.p, `${esc(p.name)} [${p.g}:${p.s}:${p.p}]`)).join('')}</optgroup>${st.planets.some(p => p.moon && p.id !== pl.id) ? `<optgroup label="Tue lune">${st.planets.filter(p => p.moon && p.id !== pl.id).map(p => opt(p.g, p.s, p.p, `${esc(p.name)} [${p.g}:${p.s}:${p.p}]`, 'm')).join('')}</optgroup>` : ''}${Object.keys(st.debris).length ? `<optgroup label="Detriti">${Object.keys(st.debris).map(k => { const [g, s, p] = k.split(':').map(Number); return opt(g, s, p, `Detriti [${k}]`, 'd'); }).join('')}</optgroup>` : ''}`;
+  const pick = `<option value="">Scegli una destinazione…</option><optgroup label="Pirati vicini">${near.map(o => opt(o.g, o.s, o.p, `Pirati liv ${o.level} ${(E.OTYPE[o.type] || E.OTYPE.raider).n} [${o.key}]`)).join('')}</optgroup><optgroup label="Tue colonie">${st.planets.filter(p => p.id !== pl.id).map(p => opt(p.g, p.s, p.p, `${esc(p.name)} [${p.g}:${p.s}:${p.p}]`)).join('')}</optgroup>${st.planets.some(p => p.moon && p.id !== pl.id) ? `<optgroup label="Tue lune">${st.planets.filter(p => p.moon && p.id !== pl.id).map(p => opt(p.g, p.s, p.p, `${esc(p.name)} [${p.g}:${p.s}:${p.p}]`, 'm')).join('')}</optgroup>` : ''}${Object.keys(st.debris).length ? `<optgroup label="Detriti">${Object.keys(st.debris).map(k => { const [g, s, p] = k.split(':').map(Number); return opt(g, s, p, `Detriti [${k}]`, 'd'); }).join('')}</optgroup>` : ''}`;
   const jumpable = pl.moon && pl.b.jg > 0 ? st.planets.filter(p => p.moon && p.id !== pl.id && p.b.jg > 0) : [];
   if (jumpable.length && !jumpable.some(p => p.id === +F.jt)) F.jt = jumpable[0].id;
   const jump = pl.moon && pl.b.jg > 0 ? `<div class="panel" style="margin-top:10px"><h2>Salto iperspaziale</h2>${jumpable.length ? `<div class="row"><select id="f-jt" data-in="fjt" aria-label="Luna di arrivo">${jumpable.map(p => `<option value="${p.id}" ${+F.jt === p.id ? 'selected' : ''}>${esc(p.name)} [${p.g}:${p.s}:${p.p}]</option>`).join('')}</select><button class="btn" data-act="jump">SALTA</button></div><p class="dim">Sposta all'istante le navi selezionate. Il portale poi si ricarica ${(pl.jgReady || 0) > st.t ? '(in ricarica: ' + dur(pl.jgReady - st.t) + ')' : ''}.</p>` : '<p class="dim">Serve almeno un\'altra luna con un Portale iperspaziale.</p>'}</div>` : '';
@@ -272,28 +284,47 @@ function mapTab() {
   for (const p of st.planets) if (p.g === g) own.add(p.s);
   for (const k in st.outposts) { const o = st.outposts[k]; if (o.g === g) pir[o.s] = (pir[o.s] || 0) + 1; }
   let strip = ''; for (let i = 1; i <= E.NS; i++) { const c = own.has(i) && pir[i] ? 'op' : own.has(i) ? 'o' : pir[i] ? 'p' : ''; strip += `<button class="cell ${c} ${i === s ? 'cur' : ''}" data-act="msys" data-s="${i}" title="Sistema ${i}${pir[i] ? ' · pirati ' + pir[i] : ''}" aria-label="Sistema ${i}"></button>`; }
-  let slots = '';
+  let tiles = '', slot = '';
   for (let p = 1; p <= E.NP; p++) {
-    const ts = E.tileState(st, g, s, p), d = fmt(dist2(pl, { g, s, p })); let ic = '', tx = '', ac = '';
-    if (ts === 'own') { const t = E.planetAt(st, g, s, p); ic = plimg(t.kind, t.v, 40); tx = `<b class="good">${esc(t.name)}</b> <span class="dim">· tua colonia</span>`; ac = `<button class="btn sm ghost" data-act="sel" data-id="${t.id}">APRI</button><button class="btn sm" data-act="goto" data-g="${g}" data-s="${s}" data-p="${p}" data-type="transport">TRASPORTA</button>`; const mo = E.moonOf(st, t.id); if (mo) { tx += ` <span class="dim">· con luna</span>`; ac += `<button class="btn sm ghost" data-act="sel" data-id="${mo.id}">LUNA</button><button class="btn sm" data-act="goto" data-m="1" data-g="${g}" data-s="${s}" data-p="${p}" data-type="transport">A LUNA</button>`; } }
-    else if (ts === 'pirate') { const o = st.outposts[E.key(g, s, p)], it = st.intel[o.key]; ic = ico('p_base', 3); tx = `<b class="bad">Avamposto pirata liv ${o.level}</b> <span class="dim">· dist. ${d}</span><br><span class="dim">${it ? `Spiato ${dur(st.t - it.t)} fa · flotta ${it.fleet ? shipList(it.fleet) : '?'} · difese ${it.def ? shipList(it.def) : '?'}` : 'Mai spiato'}</span>`; ac = `<button class="btn sm" data-act="goto" data-g="${g}" data-s="${s}" data-p="${p}" data-type="spy">SPIA</button><button class="btn sm red" data-act="goto" data-g="${g}" data-s="${s}" data-p="${p}" data-type="attack">ATTACCA</button>`; }
-    else if (ts === 'free') { const w = E.worldAt(st, g, s, p); ic = plimg(w.kind, w.v, 40); tx = `Pianeta libero <span class="dim">· ${KIND[w.kind]} · ${w.temp}°C · ${w.fields} campi · dist. ${d}</span>${st.cleared[E.key(g, s, p)] ? ' <span class="good">· liberato</span>' : ''}`; ac = `<button class="btn sm grn" data-act="goto" data-g="${g}" data-s="${s}" data-p="${p}" data-type="colonize">COLONIZZA</button>`; }
+    const ts = E.tileState(st, g, s, p), d = fmt(dist2(pl, { g, s, p })); let ic = '', tx = '', ac = '', tic = '', lab = '';
+    if (ts === 'own') { const t = E.planetAt(st, g, s, p); ic = plimg(t.kind, t.v, 40); tic = plimg(t.kind, t.v, 30); lab = 'tua'; tx = `<b class="good">${esc(t.name)}</b> <span class="dim">· tua colonia</span>`; ac = `<button class="btn sm ghost" data-act="sel" data-id="${t.id}">APRI</button><button class="btn sm" data-act="goto" data-g="${g}" data-s="${s}" data-p="${p}" data-type="transport">TRASPORTA</button>`; const mo = E.moonOf(st, t.id); if (mo) { tx += ` <span class="dim">· con luna</span>`; ac += `<button class="btn sm ghost" data-act="sel" data-id="${mo.id}">LUNA</button><button class="btn sm" data-act="goto" data-m="1" data-g="${g}" data-s="${s}" data-p="${p}" data-type="transport">A LUNA</button>`; } }
+    else if (ts === 'pirate') { const o = st.outposts[E.key(g, s, p)], it = st.intel[o.key]; ic = ico('p_base', 3); tic = ico('p_base', 2); lab = 'L' + o.level; tx = `<b class="bad">Avamposto pirata liv ${o.level}</b> ${otn(o)} <span class="dim">· dist. ${d}</span><br><span class="dim">${it ? `Spiato ${dur(st.t - it.t)} fa · flotta ${it.fleet ? shipList(it.fleet) : '?'} · difese ${it.def ? shipList(it.def) : '?'}` : 'Mai spiato'}</span>`; ac = `<button class="btn sm" data-act="goto" data-g="${g}" data-s="${s}" data-p="${p}" data-type="spy">SPIA</button><button class="btn sm red" data-act="goto" data-g="${g}" data-s="${s}" data-p="${p}" data-type="attack">ATTACCA</button>`; }
+    else if (ts === 'free') { const w = E.worldAt(st, g, s, p); ic = plimg(w.kind, w.v, 40); tic = plimg(w.kind, w.v, 30); lab = st.cleared[E.key(g, s, p)] ? 'libero' : ''; tx = `Pianeta libero <span class="dim">· ${KIND[w.kind]} · ${w.temp}°C · ${w.fields} campi · dist. ${d}</span>${st.cleared[E.key(g, s, p)] ? ' <span class="good">· liberato</span>' : ''}`; ac = `<button class="btn sm grn" data-act="goto" data-g="${g}" data-s="${s}" data-p="${p}" data-type="colonize">COLONIZZA</button>`; }
     else { tx = '<span class="dim">Spazio vuoto</span>'; }
     const deb = st.debris[E.key(g, s, p)]; if (deb) { tx += `<br><span class="warn">Detriti: ${fmt(deb.m)} metallo, ${fmt(deb.c)} cristallo</span>`; ac += `<button class="btn sm" data-act="goto" data-g="${g}" data-s="${s}" data-p="${p}" data-type="recycle">RICICLA</button>`; }
-    slots += `<div class="slot"><span class="no">${p}</span><span class="ic">${ic}</span><span class="tx">${tx}</span><span class="ac">${ac}</span></div>`;
+    tiles += `<button class="tile ${ts} ${p === ui.mapP ? 'cur' : ''}" data-act="mpos" data-p="${p}" aria-label="Posizione ${p}"><span class="no">${p}</span><span class="tic">${tic}</span><span class="lb">${lab}</span>${deb ? '<i class="deb"></i>' : ''}</button>`;
+    if (p === ui.mapP) slot = `<div class="slot"><span class="no">${p}</span><span class="ic">${ic}</span><span class="tx">${tx}</span><span class="ac">${ac}</span></div>`;
   }
-  return `<div class="panel"><h2>MAPPA STELLARE</h2><div class="row">${[1, 2, 3].map(i => `<button class="btn sm ${i === g ? 'on' : 'ghost'}" data-act="mgal" data-g="${i}">Galassia ${i}</button>`).join('')}<span class="dim" style="margin-left:auto"><i class="dot" style="background:var(--grn)"></i> tue &nbsp;<i class="dot" style="background:var(--red)"></i> pirati &nbsp;<i class="dot" style="background:var(--yel)"></i> entrambi</span></div>
-  <div class="map-strip">${strip}</div><div class="row" style="margin-bottom:6px"><button class="btn sm ghost" data-act="msys" data-s="${Math.max(1, s - 1)}">◀</button><h2 style="margin:0">SISTEMA ${g}:${s}</h2><button class="btn sm ghost" data-act="msys" data-s="${Math.min(E.NS, s + 1)}">▶</button></div>${slots}</div>`;
+  return `<div class="panel"><h2>Mappa stellare</h2><div class="row">${[1, 2, 3].map(i => `<button class="btn sm ${i === g ? 'on' : 'ghost'}" data-act="mgal" data-g="${i}">Galassia ${i}</button>`).join('')}<span class="dim" style="margin-left:auto"><i class="dot" style="background:var(--grn)"></i> tue &nbsp;<i class="dot" style="background:var(--red)"></i> pirati &nbsp;<i class="dot" style="background:var(--yel)"></i> entrambi</span></div>
+  <div class="map-strip">${strip}</div><div class="row" style="margin-bottom:8px"><button class="btn sm ghost" data-act="msys" data-s="${Math.max(1, s - 1)}">◀</button><h2 style="margin:0;background:none;padding:0;color:var(--yel)">Sistema ${g}:${s}</h2><button class="btn sm ghost" data-act="msys" data-s="${Math.min(E.NS, s + 1)}">▶</button></div>
+  <div class="tiles">${tiles}</div>${slot || '<p class="dim">Seleziona una posizione per vedere i dettagli e le azioni.</p>'}</div>`;
 }
 
+function riskOf(mine, power) { const r = power > 0 ? mine / power : 99; return r < 1.2 ? ['Pericolo', 'bad', 0] : r < 3 ? ['Attenzione', 'warn', 1] : ['Sicura', 'good', 2]; }
+function thrTab() {
+  const rows = st.planets.filter(p => !p.moon).map(p => {
+    const th = E.threats(st, p), inc = st.missions.filter(m => m.side === 'e' && m.phase === 'out' && m.target === p.id).sort((a, b) => a.tArr - b.tArr);
+    const mine = E.valueOf(p.fleet) + E.valueOf(p.def);
+    const power = inc.length ? inc.reduce((a, m) => a + E.valueOf(m.fleet), 0) : th.reduce((a, o) => Math.max(a, E.valueOf(E.baseOf(o).fleet) * 0.9), 0);
+    const rk = riskOf(mine, power);
+    return { p, th, inc, mine, power, rk, est: !inc.length };
+  }).sort((a, b) => a.rk[2] - b.rk[2] || b.inc.length - a.inc.length);
+  const hot = rows.filter(r => r.inc.length).length;
+  return `<div class="panel"><h2>Minacce sulle colonie</h2><p class="dim" style="margin:0 0 8px">${hot ? `<b class="bad">${hot} ${hot === 1 ? 'colonia ha' : 'colonie hanno'}</b> incursioni in arrivo.` : 'Nessuna incursione in arrivo.'} Il rischio confronta flotta e difese della colonia con la forza dell'incursione in volo o, se non ce n'è, con la stima della flotta pirata più forte nel raggio.</p>
+  <div class="tw"><table><tr><th>Colonia</th><th>Pirati nel raggio</th><th>Incursioni</th><th>Tua forza</th><th>Forza pirata</th><th>Rischio</th><th></th></tr>${rows.map(r => `<tr><td>${plimg(r.p.kind, r.p.v, 24)} ${esc(r.p.name)}</td><td>${r.th.length ? `${r.th.length} · liv max ${Math.max(...r.th.map(o => o.level))}` : '<span class="dim">nessuno</span>'}</td><td>${r.inc.length ? r.inc.map(m => `<span class="bad">tra ${cd(m.tArr)}</span>`).join('<br>') : '<span class="dim">—</span>'}</td><td>${fmt(r.mine)}</td><td>${r.power ? (r.est ? '~' : '') + fmt(r.power) : '—'}</td><td><b class="${r.rk[1]}">${r.power ? r.rk[0] : 'Sicura'}</b></td><td><button class="btn sm ghost" data-act="sel" data-id="${r.p.id}" data-go="yard">Difendi</button></td></tr>`).join('')}</table></div></div>`;
+}
 /* ---------- rapporti ---------- */
 function battleTable(d) {
   const ids = [...new Set([...Object.keys(d.a0), ...Object.keys(d.d0)])]; if (!ids.length) return '';
   return `<div class="tw"><table><tr><th>UNITÀ</th><th>${d.who[0]}</th><th>${d.who[1]}</th></tr>${ids.map(id => `<tr><td>${ico(id, 2)} ${E.nameOf(id)}</td><td>${d.a0[id] || 0} → ${d.aL[id] || 0}</td><td>${d.d0[id] || 0} → ${d.dL[id] || 0}</td></tr>`).join('')}</table></div>`;
 }
 function repTab() {
+  const flt = [['all', 'Tutti'], ['raid', 'Raid'], ['spy', 'Spionaggio'], ['combat', 'Battaglie']];
+  const bar = `<div class="row" style="margin-bottom:8px">${flt.map(([k, n]) => `<button class="btn sm ${ui.repF === k ? 'on' : 'ghost'}" data-act="repf" data-f="${k}">${n}</button>`).join('')}<span style="margin-left:auto"></span><button class="btn sm ghost" data-act="repall">Apri/chiudi tutti</button><button class="btn sm red" data-act="repclear">Cancella tutti</button></div>`;
+  const list = st.reports.filter(r => ui.repF === 'all' || r.kind === ui.repF);
+  if (st.reports.length && !list.length) return bar + '<div class="panel"><p class="dim">Nessun rapporto di questo tipo.</p></div>';
   if (!st.reports.length) return '<div class="panel"><h2>RAPPORTI</h2><p class="dim">Nessun rapporto: spionaggi, battaglie e raid compariranno qui.</p></div>';
-  return st.reports.map(r => { const o = ui.open[r.id]; return `<div class="rep ${r.ok === 'good' ? 'good' : r.ok === 'bad' ? 'bad' : ''}"><button data-act="rep" data-id="${r.id}">${ico(r.kind === 'spy' ? 'tsp' : r.kind === 'raid' ? 'p_ship' : 'twe', 2)}<span style="flex:1"><b style="font-weight:700">${esc(r.title)}</b> <span class="dim">· ${clock(r.t)}</span></span><span style="font-weight:700">${o ? '–' : '+'}</span></button>${o ? `<div class="bd">${r.lines.map(l => `<p>${esc(l)}</p>`).join('')}${r.det ? battleTable(r.det) : ''}${r.intel ? `<p>${r.intel.fleet ? 'Flotta: ' + shipList(r.intel.fleet) : ''}</p><p>${r.intel.def ? 'Difese: ' + shipList(r.intel.def) : ''}</p>` : ''}</div>` : ''}</div>`; }).join('');
+  return bar + list.map(r => { const o = ui.open[r.id]; return `<div class="rep ${r.ok === 'good' ? 'good' : r.ok === 'bad' ? 'bad' : ''}"><button data-act="rep" data-id="${r.id}">${ico(r.kind === 'spy' ? 'tsp' : r.kind === 'raid' ? 'p_ship' : 'twe', 2)}<span style="flex:1"><b style="font-weight:700">${esc(r.title)}</b> <span class="dim">· ${clock(r.t)}</span></span><span style="font-weight:700">${o ? '–' : '+'}</span></button>${o ? `<div class="bd">${r.lines.map(l => `<p>${esc(l)}</p>`).join('')}${r.det ? battleTable(r.det) : ''}${r.intel ? `<p>${r.intel.fleet ? 'Flotta: ' + shipList(r.intel.fleet) : ''}</p><p>${r.intel.def ? 'Difese: ' + shipList(r.intel.def) : ''}</p>` : ''}</div>` : ''}</div>`; }).join('');
 }
 
 /* ---------- impero ---------- */
@@ -302,12 +333,13 @@ function empTab() {
   return `<div class="cols"><div class="panel"><h2>STATO DELL'IMPERO</h2><div class="stats" style="grid-template-columns:repeat(2,1fr)"><span>Colonie <b>${E.colonyCount(st)}</b></span><span>Lune <b>${st.planets.filter(p => p.moon).length}</b></span><span>Punti <b>${fmt(E.score(st))}</b></span><span>Efficienza <b class="${ef < 1 ? 'warn' : 'good'}">${Math.round(ef * 100)}%</b></span><span>Astrofisica <b>${st.tech.tas || 0}</b></span><span>Avamposti eradicati <b class="good">${st.stats.kills}</b></span><span>Raid respinti <b class="good">${st.stats.raidsRepelled}</b></span><span>Raid subiti <b class="bad">${st.stats.raidsLost}</b></span><span>Pirati noti <b>${Object.keys(st.outposts).length}</b></span><span>Livello pirati max <b>${E.pirateCap(st)}</b></span></div>
   <p class="dim">Ogni colonia oltre la quarta riduce la produzione e la ricerca di tutto l'impero. Non c'è un limite, ma serve Astrofisica per reggere un impero vasto. Più cresci, più i pirati si rafforzano.</p></div>
   <div class="panel"><h2>TOTALI</h2><div class="prod">${RES.map(k => `<span><i class="dot ${k}"></i> ${E.RN[k]}</span><b style="font-weight:700">${fmt(t.res[k])}</b><span>${t.rate[k] >= 0 ? '+' : ''}${fmt(t.rate[k])}/h</span>`).join('')}</div><p>Navi: ${shipList(t.fleet)}</p><p>Difese: ${shipList(t.def)}</p>
-  <div class="row"><select id="mass-sel" data-in="masssel">${Object.keys(E.BLD).filter(id => !E.MOON_ONLY[id]).map(id => `<option value="${id}" ${ui.massSel === id ? 'selected' : ''}>${E.BLD[id].n}</option>`).join('')}</select><button class="btn sm" data-act="massgo">Accoda su tutte</button></div></div></div>
+  <div class="row" style="margin-bottom:6px"><span class="dim">Edificio:</span><select id="mass-sel" data-in="masssel">${Object.keys(E.BLD).filter(id => !E.MOON_ONLY[id]).map(id => `<option value="${id}" ${ui.massSel === id ? 'selected' : ''}>${E.BLD[id].n}</option>`).join('')}</select><button class="btn sm" data-act="massgo">+1 livello ovunque</button><span class="dim">oppure fino a liv</span><input type="number" id="mass-lvl" min="1" max="60" data-in="masslvl" value="${ui.massLvl}" style="width:64px" aria-label="Livello"><button class="btn sm" data-act="massto">Porta a livello</button></div>
+  <div class="row"><span class="dim">Unità:</span><select id="mass-u" data-in="massusel">${[...E.YARD_IDS.filter(id => id !== 'n_dst'), ...E.DEF_IDS].map(id => `<option value="${id}" ${ui.massU === id ? 'selected' : ''}>${E.nameOf(id)}</option>`).join('')}</select><input type="number" id="mass-q" min="1" max="5000" data-in="massq" value="${ui.massQ}" style="width:80px" aria-label="Quantità"><button class="btn sm" data-act="massunit">Costruisci su tutte</button></div></div></div>
   <div class="panel"><h2>COLONIE</h2><div class="tw"><table><tr><th></th><th>NOME</th><th>COORD.</th><th>METALLO</th><th>CRISTALLO</th><th>DEUTERIO</th><th>CODE</th><th>FORZE</th><th></th></tr>${st.planets.map(p => { const r = p._r || E.rates(st, p); return `<tr><td>${plimg(p.kind, p.v || 0, 28)}</td><td>${esc(p.name)}${p.moon ? ' <span class="dim">(luna)</span>' : ''}</td><td>${p.g}:${p.s}:${p.p}</td><td>${fmt(p.res.m)} <span class="dim">+${fmt(r.ph.m)}</span></td><td>${fmt(p.res.c)} <span class="dim">+${fmt(r.ph.c)}</span></td><td>${fmt(p.res.d)} <span class="dim">${r.ph.d >= 0 ? '+' : ''}${fmt(r.ph.d)}</span></td><td>${p.bq.length}E ${p.sq.length}C</td><td>${fmt(E.valueOf(p.fleet))} / ${fmt(E.valueOf(p.def))}</td><td><button class="btn sm ghost" data-act="sel" data-id="${p.id}" data-go="over">APRI</button></td></tr>`; }).join('')}</table></div></div>`;
 }
 
 /* ---------- render ---------- */
-const TAB_FN = { over: overTab, build: buildTab, res: resTab, yard: () => unitTab(E.YARD_IDS, 'CANTIERE SPAZIALE'), def: () => unitTab(E.DEF_IDS, 'DIFESE PLANETARIE'), fleet: fleetTab, map: mapTab, rep: repTab, emp: empTab };
+const TAB_FN = { thr: thrTab, over: overTab, build: buildTab, res: resTab, yard: () => unitTab(E.YARD_IDS, 'CANTIERE SPAZIALE'), def: () => unitTab(E.DEF_IDS, 'DIFESE PLANETARIE'), fleet: fleetTab, map: mapTab, rep: repTab, emp: empTab };
 function renderMain() {
   const a = document.activeElement, id = a && a.id, ss = a && a.selectionStart;
   if (ui.tab === 'rep') ui.seen = st.reports.length ? st.reports[0].id : ui.seen;
@@ -336,10 +368,16 @@ const HELP = `<h2>COME SI GIOCA</h2>
 <p><b class="bad">Pirati.</b> Sui pianeti non colonizzati ci sono avamposti pirata (rossi sulla mappa). Periodicamente lanciano raid contro le tue colonie nel loro raggio, con avviso in alto. Difenditi con difese e flotta. Per eliminarli spia l'avamposto, simula lo scontro e attaccalo: l'avamposto sparisce, ricevi bottino e taglia, e il pianeta torna libero. Col tempo ne compaiono altri, più forti quanto più cresci.</p>
 <p><b class="good">Lune.</b> Con la Tecnologia iperspaziale puoi costruire una luna accanto a un pianeta (5M metallo, 1,5M cristallo, 100K deuterio). Sulla luna: Base lunare (campi), Falange sensoriale (spia gli avamposti vicini), Portale iperspaziale (salto istantaneo tra lune). Le lune non producono e non subiscono raid.</p>
 <p><b class="good">Detriti e riciclaggio.</b> Le battaglie lasciano un campo di detriti: invia Riciclatrici (missione Riciclaggio) per raccoglierlo. I Satelliti solari producono energia ma restano vulnerabili. La Fabbrica di naniti dimezza i tempi di costruzione per livello.</p>
+<p><b class="good">Pirati diversi.</b> Razziatori (equilibrati), Predoni di deuterio (più deboli ma raid frequenti che rubano soprattutto carburante) e Fortezze (molto forti, bottino doppio e taglia tripla).</p>
+<p><b class="good">Scorciatoie.</b> 1-9 e 0 cambiano scheda, [ e ] cambiano colonia, P pausa, ? aiuto. La scheda Minacce mostra il rischio di ogni colonia. In Impero puoi accodare edifici e unità su tutte le colonie.</p>
 <p><b class="good">Tempo.</b> Il gioco scorre anche a pagina chiusa, ma a velocità ridotta (x10, massimo 7 giorni). Salva da solo ogni pochi secondi.</p>
 <div class="row" style="margin-top:12px"><button class="btn" data-act="close">CHIUDI</button></div>`;
+function slotInfo(i) {
+  try { const raw = localStorage.getItem(SAVE + '-s' + i); if (!raw) return null; const d = JSON.parse(raw); return { day: Math.floor(d.st.t / 86400) + 1, col: d.st.planets.filter(p => !p.moon).length, when: new Date(d.real).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }) }; } catch (e) { return null; }
+}
 function menuModal() {
-  modal(`<h2>MENU</h2><div class="row"><button class="btn" data-act="savenow">SALVA ORA</button><button class="btn ghost" data-act="export">ESPORTA</button><button class="btn ghost" data-act="import">IMPORTA</button><button class="btn red" data-act="newask">NUOVA PARTITA</button><button class="btn ghost" data-act="close">CHIUDI</button></div><div id="mbody"></div>`);
+  const slots = [1, 2, 3].map(i => { const x = slotInfo(i); return `<div class="q"><div class="t"><b>Slot ${i}</b> ${x ? `<span class="dim">· giorno ${x.day} · ${x.col} colonie · ${x.when}</span>` : '<span class="dim">· vuoto</span>'}</div><button class="btn sm" data-act="slotsave" data-i="${i}">Salva qui</button><button class="btn sm ghost" data-act="slotload" data-i="${i}" ${x ? '' : 'disabled'}>Carica</button><button class="btn sm red" data-act="slotdel" data-i="${i}" ${x ? '' : 'disabled'}>×</button></div>`; }).join('');
+  modal(`<h2>MENU</h2><div class="row"><button class="btn" data-act="savenow">SALVA ORA</button><button class="btn ghost" data-act="export">ESPORTA</button><button class="btn ghost" data-act="import">IMPORTA</button><button class="btn red" data-act="newask">NUOVA PARTITA</button><button class="btn ghost" data-act="close">CHIUDI</button></div><h3 style="margin:12px 0 4px;color:var(--yel)">Slot di salvataggio</h3><p class="dim" style="margin:0 0 4px">Il salvataggio automatico resta separato: gli slot servono per tornare indietro.</p>${slots}<div id="mbody"></div>`);
 }
 
 /* ---------- eventi ---------- */
@@ -352,6 +390,8 @@ function act(a, d, el) {
     case 'build': r = E.enqueueBuild(st, pl.id, d.id); if (!r.ok) toast(r.err, 1); return renderAll();
     case 'cbuild': E.cancelBuild(st, pl.id); return renderAll();
     case 'mass': toast(`${E.BLD[d.id].n}: accodato su ${E.massBuild(st, d.id)} colonie`); return renderAll();
+    case 'massto': { const n = E.massBuildTo(st, ui.massSel, ui.massLvl); toast(n ? `${E.nameOf(ui.massSel)}: ${n} costruzioni accodate` : 'Niente da accodare (livello già raggiunto o risorse mancanti)', !n); return renderAll(); }
+    case 'massunit': { const n = E.massUnit(st, ui.massU, ui.massQ); toast(n ? `${ui.massQ} × ${E.nameOf(ui.massU)} accodati su ${n} colonie` : 'Nessuna colonia può costruirle ora', !n); return renderAll(); }
     case 'massgo': toast(`${E.BLD[ui.massSel].n}: accodato su ${E.massBuild(st, ui.massSel)} colonie`); return renderAll();
     case 'research': r = E.enqueueResearch(st, pl.id, d.id); if (!r.ok) toast(r.err, 1); return renderAll();
     case 'crs': E.cancelResearch(st); return renderAll();
@@ -366,9 +406,17 @@ function act(a, d, el) {
     case 'moon': r = E.buildMoon(st, pl.id); if (!r.ok) toast(r.err, 1); return renderAll();
     case 'phalanx': r = E.phalanxScan(st, pl.id, d.key); if (!r.ok) return toast(r.err, 1); toast('Scansione completata: vedi Rapporti'); return renderAll();
     case 'jump': r = E.jumpFleet(st, pl.id, +F.jt, selFleet()); if (!r.ok) return toast(r.err, 1); toast('Salto completato'); F.ships = {}; return renderAll();
-    case 'goto': F.m = d.m === '1'; F.g = +d.g; F.s = +d.s; F.p = +d.p; F.type = d.type; prefill(d.type); ui.tab = 'fleet'; return renderAll();
-    case 'mgal': ui.mapG = +d.g; return renderMain();
-    case 'msys': ui.mapS = +d.s; return renderMain();
+    case 'goto': ui.mapG = +d.g; ui.mapS = +d.s; ui.mapP = +d.p; F.m = d.m === '1'; F.g = +d.g; F.s = +d.s; F.p = +d.p; F.type = d.type; prefill(d.type); ui.tab = 'fleet'; return renderAll();
+    case 'mgal': ui.mapG = +d.g; ui.mapP = 0; return renderMain();
+    case 'msys': ui.mapS = +d.s; ui.mapP = 0; return renderMain();
+    case 'mpos': ui.mapP = ui.mapP === +d.p ? 0 : +d.p; return renderMain();
+    case 'repf': ui.repF = d.f; return renderMain();
+    case 'repall': { const ids = st.reports.filter(r => ui.repF === 'all' || r.kind === ui.repF).map(r => r.id), anyClosed = ids.some(i => !ui.open[i]); for (const i of ids) ui.open[i] = anyClosed; return renderMain(); }
+    case 'repclear': st.reports = []; ui.open = {}; st.ver++; return renderAll();
+    case 'theme': setTheme(ui.theme === 'light' ? 'dark' : 'light'); return renderCtl();
+    case 'slotsave': try { localStorage.setItem(SAVE + '-s' + d.i, snapshot()); toast('Salvato nello slot ' + d.i); } catch (e) { toast('Impossibile salvare: spazio esaurito', 1); } return menuModal();
+    case 'slotload': try { const dd = parseSave(localStorage.getItem(SAVE + '-s' + d.i)); apply(dd); if (dd.old) toast('Salvataggio di una versione precedente: aggiornato alle nuove regole'); E.advance(st, st.t + 0.001); closeModal(); renderAll(); save(); toast('Slot ' + d.i + ' caricato'); } catch (e) { toast('Slot non valido', 1); } return;
+    case 'slotdel': try { localStorage.removeItem(SAVE + '-s' + d.i); } catch (e) { } return menuModal();
     case 'rep': ui.open[d.id] = !ui.open[d.id]; return renderMain();
     case 'speed': ui.speed = +d.v; ui.paused = false; return renderCtl();
     case 'pause': ui.paused = !ui.paused; last = Date.now(); return renderCtl();
@@ -379,7 +427,7 @@ function act(a, d, el) {
     case 'export': $('#mbody').innerHTML = `<p>Copia questo testo per conservare la partita.</p><textarea id="xbox" readonly></textarea><div class="row"><button class="btn sm" data-act="copy">COPIA</button></div>`; $('#xbox').value = snapshot(); return;
     case 'copy': { const t = $('#xbox'); t.select(); try { navigator.clipboard.writeText(t.value).then(() => toast('Copiato'), () => toast('Seleziona e copia a mano', 1)); } catch (e) { toast('Seleziona e copia a mano', 1); } return; }
     case 'import': $('#mbody').innerHTML = `<p>Incolla un salvataggio esportato.</p><textarea id="ibox"></textarea><div class="row"><button class="btn sm" data-act="doimport">CARICA</button></div>`; return;
-    case 'doimport': try { apply(parseSave($('#ibox').value)); E.advance(st, st.t + 1); closeModal(); renderAll(); save(); toast('Salvataggio caricato'); } catch (e) { toast('Salvataggio non valido', 1); } return;
+    case 'doimport': try { const dd = parseSave($('#ibox').value); apply(dd); if (dd.old) toast('Salvataggio di una versione precedente: aggiornato alle nuove regole'); E.advance(st, st.t + 1); closeModal(); renderAll(); save(); toast('Salvataggio caricato'); } catch (e) { toast('Salvataggio non valido', 1); } return;
     case 'newask': $('#mbody').innerHTML = `<p class="bad">Cancellare la partita attuale e ricominciare?</p><div class="row"><button class="btn red" data-act="newgo">SÌ, RICOMINCIA</button><button class="btn ghost" data-act="close">NO</button></div>`; return;
     case 'newgo': fresh(); closeModal(); renderAll(); save(); return intro();
   }
@@ -401,22 +449,33 @@ document.addEventListener('change', e => {
   else if (k === 'fspd') { F.spd = +t.value; updFleetSummary(); }
   else if (k === 'fpick') { if (!t.value) return; const parts = t.value.split(':'), [g, s, p] = parts.slice(0, 3).map(Number), x = parts[3]; F.g = g; F.s = s; F.p = p; F.m = x === 'm'; const ts = E.tileState(st, g, s, p); F.type = x === 'd' ? 'recycle' : ts === 'pirate' ? (F.type === 'spy' ? 'spy' : 'attack') : ts === 'free' ? 'colonize' : 'transport'; prefill(F.type); renderMain(); }
   else if (k === 'masssel') ui.massSel = t.value;
+  else if (k === 'masslvl') ui.massLvl = Math.max(1, Math.min(60, Math.floor(+t.value) || 1));
+  else if (k === 'massq') ui.massQ = Math.max(1, Math.min(5000, Math.floor(+t.value) || 1));
+  else if (k === 'massusel') ui.massU = t.value;
   else if (k === 'rename') renderAll();
   if (t.tagName === 'SELECT') t.blur();
   if (k === 'ft') { const ts = E.tileState(st, F.g, F.s, F.p); const want = F.type === 'recycle' && st.debris[E.key(F.g, F.s, F.p)] ? 'recycle' : ts === 'pirate' ? (F.type === 'spy' ? 'spy' : 'attack') : ts === 'free' ? 'colonize' : ts === 'own' ? (F.type === 'deploy' ? 'deploy' : 'transport') : F.type; if (want !== F.type) { F.type = want; renderMain(); } }
 });
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') return closeModal();
+  const t = e.target; if (e.ctrlKey || e.metaKey || e.altKey || !$('#modal').hidden || (t && t.matches && t.matches('input,select,textarea'))) return;
+  if (/^[0-9]$/.test(e.key)) { const i = e.key === '0' ? 9 : +e.key - 1; if (TABS[i]) { e.preventDefault(); setTab(TABS[i][0]); } }
+  else if (e.key === '[' || e.key === ']') { const l = st.planets.filter(p => !p.moon || true), i = l.findIndex(p => p.id === ui.sel), n = l[(i + (e.key === ']' ? 1 : l.length - 1)) % l.length]; act('sel', { id: n.id }); }
+  else if (e.key === 'p' || e.key === 'P') act('pause', {});
+  else if (e.key === '?') act('help', {});
+});
 
 /* ---------- avvio e ciclo ---------- */
 function intro() {
   modal(`<h2>BENVENUTO, COMANDANTE</h2><p>Hai un pianeta, poche risorse e dei pirati nei dintorni. Costruisci un impero di colonie illimitate e ripulisci la frontiera.</p><p>1. Costruisci energia e miniere.<br>2. Ricerca e cantiere per navi e difese.<br>3. Spia gli avamposti pirata nella Mappa e eradicali.<br>4. Colonizza i pianeti liberati.</p><p class="dim">Il primo raid pirata arriva dopo almeno 60 ore di gioco: con la velocità predefinita x100 sono circa 40 minuti reali. Prepara le difese prima.</p><div class="row"><button class="btn" data-act="close">INIZIA</button><button class="btn ghost" data-act="help">REGOLE</button></div>`);
 }
 function boot() {
+  try { setTheme(localStorage.getItem('frontiera-theme')); } catch (e) { setTheme('dark'); }
   $('#spcss').textContent = S.css(S.names());
   let d = null; try { const raw = localStorage.getItem(SAVE); if (raw) d = parseSave(raw); } catch (e) { d = null; }
   if (d) {
-    apply(d); const t0 = st.t, rep0 = st.reports.length, away = (Date.now() - d.real) / 1000;
+    apply(d); if (d.old) setTimeout(() => toast('Salvataggio di una versione precedente: aggiornato alle nuove regole'), 600); const t0 = st.t, rep0 = st.reports.length, away = (Date.now() - d.real) / 1000;
     if (!ui.paused && away > 5) E.advance(st, st.t + Math.min(away * Math.min(ui.speed, 10), 7 * 86400)); else E.advance(st, st.t + 0.001);
     renderAll();
     if (away > 60 && !ui.paused) { const ev = st.log.filter(l => l.t > t0).slice(0, 8); modal(`<h2>BENTORNATO</h2><p>Sei stato via ${dur(away)}. Nel frattempo sono passate ${dur(st.t - t0)} di gioco.</p>${ev.length ? ev.map(l => `<p class="${l.cls}">› ${esc(l.txt)}</p>`).join('') : '<p class="dim">Nessun evento.</p>'}<div class="row"><button class="btn" data-act="close">CONTINUA</button></div>`); }
