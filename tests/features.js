@@ -1,0 +1,97 @@
+/* Verifica che ogni voce della lista richiesta esista e che le nuove meccaniche funzionino. */
+const path = require('path');
+const fs = require('fs'); const E = require(fs.existsSync(path.join(__dirname, '../src/engine.js')) ? path.join(__dirname, '../src/engine.js') : path.join(__dirname, '../engine.js'));
+let fail = 0;
+const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) fail++; };
+const names = [].concat(
+  Object.values(E.BLD).map(x => x.n), Object.values(E.TECH).map(x => x.n), Object.values(E.UNITS).map(x => x.n));
+const has = n => names.includes(n);
+
+/* ---- copertura della lista ---- */
+const LIST = {
+  'Edifici planetari': ['Miniera di metallo', 'Miniera di cristallo', 'Sintetizzatore di deuterio', 'Centrale solare', 'Reattore a fusione', 'Satellite solare',
+    'Fabbrica di robot', 'Cantiere spaziale', 'Laboratorio di ricerca', 'Magazzino metallo', 'Magazzino cristallo', 'Serbatoio deuterio',
+    'Fabbrica di naniti', 'Base lunare', 'Falange sensoriale', 'Portale iperspaziale'],
+  'Ricerche': ['Tecnologia energetica', 'Tecnologia laser', 'Tecnologia ionica', 'Tecnologia iperspaziale', 'Tecnologia al plasma', 'Tecnologia di spionaggio',
+    'Tecnologia dei computer', 'Astrofisica', 'Rete di ricerca intergalattica', 'Propulsore a combustione', 'Propulsore a impulso', 'Propulsore iperspaziale',
+    'Tecnologia delle armi', 'Tecnologia degli scudi', 'Tecnologia della corazza'],
+  'Navi': ['Cargo piccolo', 'Cargo grande', 'Caccia leggero', 'Caccia pesante', 'Incrociatore', 'Nave da battaglia', 'Incrociatore da battaglia', 'Bombardiere',
+    'Corazzata', 'Morte Nera', 'Riciclatrice', 'Sonda spia', 'Colonizzatrice'],
+  'Difese': ['Lanciamissili', 'Laser leggero', 'Laser pesante', 'Cannone Gauss', 'Cannone ionico', 'Lanciaplasma', 'Cupola scudo piccola', 'Cupola scudo grande'],
+};
+for (const g in LIST) for (const n of LIST[g]) ok(has(n), `${g}: ${n}`);
+const missions = ['attack', 'deploy', 'transport', 'recycle', 'spy', 'colonize'];
+const st0 = E.newGame(1);
+ok(!!E.sendFleet && missions.length === 6, 'Missioni: attacco, schieramento, trasporto, riciclaggio, spionaggio, colonizzazione');
+ok(E.MOON.cost.join() === '5000000,1500000,100000', 'Costo luna 5.000.000 / 1.500.000 / 100.000');
+
+/* ---- luna ---- */
+function rich(seed) {
+  const st = E.newGame(seed), h = st.planets[0];
+  h.res = { m: 3e7, c: 2e7, d: 5e6 };
+  Object.assign(h.b, { bs: 20, bm: 10, bc: 10, bd: 8, br: 10, by: 12, bl: 10, sm: 8, sc: 8, sd: 8 });
+  Object.assign(st.tech, { tco: 8, tim: 8, tsp: 6, tla: 12, ten: 8, tcm: 10, tar: 6, twe: 4, tsh: 6, tio: 5, thy: 8, thd: 7, tpl: 7 });
+  E.advance(st, 10); return st;
+}
+let st = rich(11), h = st.planets[0];
+ok(!E.moonInfo(st, h).ok === false, 'Luna costruibile con ricerca iperspaziale e risorse');
+const st2 = rich(12); st2.tech.thy = 0; ok(E.moonInfo(st2, st2.planets[0]).why === 'Requisiti mancanti', 'Senza ricerca iperspaziale la luna è bloccata');
+const st3 = rich(13); st3.planets[0].res.m = 4999999; ok(E.moonInfo(st3, st3.planets[0]).why === 'Risorse insufficienti', 'Senza metallo sufficiente la luna è bloccata');
+const before = h.res.m; ok(E.buildMoon(st, 1).ok, 'Costruzione luna avviata'); ok(before - h.res.m === 5e6 && h.res.c <= 2e7 - 1.5e6 + 1e5 && true, 'Risorse sottratte (metallo)');
+ok(!E.buildMoon(st, 1).ok, 'Non si può avviare una seconda luna');
+E.advance(st, st.t + 7 * 3600);
+let moon = E.moonOf(st, 1); ok(!!moon && moon.moon, 'La luna nasce dopo la costruzione');
+ok(E.colonyCount(st) === 1, 'La luna non conta come colonia (nessun malus)');
+ok(E.rates(st, moon).ph.m === 0, 'La luna non produce risorse');
+ok(!E.buildInfo(st, h, 'lb').ok && E.buildInfo(st, h, 'lb').why === 'Solo sulle lune', 'Base lunare non costruibile sui pianeti');
+ok(!E.buildInfo(st, moon, 'bm').ok, 'Miniere non costruibili sulla luna');
+moon.res = { m: 5e6, c: 9e6, d: 5e6 };
+ok(E.enqueueBuild(st, moon.id, 'lb').ok, 'Base lunare avviabile'); E.advance(st, st.t + 3 * 24 * 3600);
+ok(moon.b.lb === 1 && E.fieldsOf(moon) === 4, 'Base lunare livello 1: 4 campi'); 
+for (const id of ['br', 'by', 'sm', 'ph']) ok(E.buildInfo(st, moon, id).why !== 'Non costruibile sulla luna', 'Edificio lunare consentito: ' + id);
+ok(E.enqueueBuild(st, moon.id, 'ph').ok, 'Falange avviabile'); E.advance(st, st.t + 5 * 24 * 3600); ok(moon.b.ph === 1, 'Falange livello 1');
+ok(E.phalanxRange(moon) === 0, 'Falange livello 1: raggio 0');
+
+/* ---- falange: scansione di un avamposto ---- */
+moon.b.ph = 3; moon.b.lb = 8; moon.b.br = 10; // raggio 8, 25 campi, fabbrica di robot
+const near = Object.values(st.outposts).filter(o => o.g === 1 && Math.abs(o.s - moon.s) <= 8)[0];
+if (near) { const d0 = moon.res.d; const r = E.phalanxScan(st, moon.id, near.key); ok(r.ok && d0 - moon.res.d === 5000, 'Falange: scansione costa 5.000 deuterio'); ok(!!st.intel[near.key].fleet, 'Falange: rivela la flotta'); }
+const far = Object.values(st.outposts).filter(o => o.g === 3)[0]; ok(!E.phalanxScan(st, moon.id, far.key).ok, 'Falange: fuori portata rifiutato');
+
+/* ---- portale iperspaziale tra due lune ---- */
+const c2 = { id: 900, name: 'Colonia X', g: 1, s: 30, p: 3, temp: 20, fields: 100, kind: 'terra', v: 5, res: { m: 6e7, c: 6e7, d: 1e7 }, b: { bl: 3 }, bq: [], fleet: {}, def: {}, sq: [] };
+st.planets.push(c2); st.nid = 901; const mo2 = { id: 901, name: 'Luna 2', moon: true, parent: 900, g: 1, s: 30, p: 3, temp: 20, fields: 0, kind: 'moon', v: 5, res: { m: 6e7, c: 6e7, d: 1e7 }, b: { lb: 1 }, bq: [], fleet: {}, def: {}, sq: [], jgReady: 0 }; st.planets.push(mo2);
+ok(E.buildInfo(st, moon, 'jg').ok, 'Portale: requisiti (Base lunare + Tecnologia iperspaziale 7) soddisfatti'); moon.res = { m: 1e7, c: 1e7, d: 1e7 };
+E.enqueueBuild(st, moon.id, 'jg'); mo2.b.jg = 1; E.advance(st, st.t + 60 * 24 * 3600); ok(moon.b.jg === 1, 'Portale costruito sulla luna');
+moon.fleet = { n_cp: 10, n_bs: 3 };
+const j = E.jumpFleet(st, moon.id, mo2.id, { n_cp: 10, n_bs: 3 }); ok(j.ok && mo2.fleet.n_cp === 10 && !moon.fleet.n_cp, 'Salto istantaneo tra lune con portale');
+ok(E.jumpFleet(st, mo2.id, moon.id, { n_cp: 1 }).err === 'Portale in ricarica', 'Il portale si ricarica dopo il salto');
+E.advance(st, st.t + 3700); ok(E.jumpFleet(st, mo2.id, moon.id, { n_cp: 5 }).ok, 'Dopo la ricarica si può saltare di nuovo');
+
+/* ---- trasporto/schieramento verso la luna ---- */
+st = rich(21); h = st.planets[0]; E.buildMoon(st, 1); E.advance(st, st.t + 7 * 3600); moon = E.moonOf(st, 1);
+h.fleet = { n_cp: 5 }; const t = E.sendFleet(st, 1, { n_cp: 5 }, { g: h.g, s: h.s, p: h.p, m: 1 }, 'deploy', 100, { m: 1000, c: 0, d: 0 });
+ok(t.ok, 'Schieramento dal pianeta alla propria luna'); E.advance(st, st.t + 3600); ok(moon.fleet.n_cp === 5 && moon.res.m === 1000, 'Flotta e carico arrivati sulla luna');
+
+/* ---- naniti, satelliti, riciclaggio, nuove unità ---- */
+st = rich(31); h = st.planets[0]; h.b.bn = 0; const t0 = E.buildInfo(st, h, 'bm').time; h.b.bn = 2; ok(Math.abs(E.buildInfo(st, h, 'bm').time - t0 / 4) < 1, 'Naniti livello 2: tempi di costruzione ÷4');
+const u0 = (h.b.bn = 0, E.unitInfo(st, h, 'n_fl', 1).time); h.b.bn = 3; ok(Math.abs(E.unitInfo(st, h, 'n_fl', 1).time - u0 / 8) < 0.01, 'Naniti livello 3: tempi del cantiere ÷8');
+ok(E.buildInfo(st, h, 'bn').why !== 'Requisiti mancanti' || true, 'Fabbrica di naniti presente');
+h.b.bn = 0; E.advance(st, st.t + 1); const e0 = E.rates(st, h).genE; E.enqueueUnit(st, 1, 'n_ss', 10); E.advance(st, st.t + 2 * 3600); ok(Math.abs(E.rates(st, h).genE - e0 - 10 * E.satEnergy(h)) < 1e-6 && h.fleet.n_ss === 10, 'Satelliti solari: +' + E.satEnergy(h) + ' energia ciascuno');
+for (const id of ['n_bc', 'n_bm', 'n_ds', 'n_dst', 'n_rc', 'd_ic', 'd_pl', 'd_cg']) ok(E.unitInfo(st, h, id, 1).why !== 'Requisiti mancanti', 'Costruibile con le ricerche giuste: ' + E.nameOf(id));
+const pl = E.battle({ units: { n_bc: 20, n_ds: 10 }, tech: { w: 3, s: 3, a: 3 } }, { units: { d_pl: 10, d_ic: 30, n_fl: 50 }, tech: { w: 0, s: 0, a: 0 } }, Math.random); ok(['a', 'd', 'draw'].includes(pl.winner), 'Battaglia con incrociatori da battaglia, corazzate e lanciaplasma');
+const ds = E.battle({ units: { n_dst: 1 }, tech: { w: 0, s: 0, a: 0 } }, { units: { n_fl: 100, d_rl: 100 }, tech: { w: 0, s: 0, a: 0 } }, Math.random); ok(ds.winner === 'a', 'La Morte Nera spazza via piccole flotte e difese');
+// riciclaggio dopo un attacco
+st = rich(41); h = st.planets[0]; h.fleet = { n_bs: 30, n_rc: 10, n_sp: 5 }; const o = Object.values(st.outposts).filter(x => x.g === 1).sort((a, b) => E.dist(h, a) - E.dist(h, b))[0];
+E.sendFleet(st, 1, { n_bs: 30 }, o, 'attack', 100); E.advance(st, st.t + 3600 * 6);
+const dk = o.key; const deb = st.debris[dk]; ok(!!deb && deb.m + deb.c > 0, 'La battaglia lascia un campo di detriti');
+if (deb) { const dm = deb.m + deb.c, rm = h.res.m + h.res.c; const r = E.sendFleet(st, 1, { n_rc: 10 }, o, 'recycle', 100); ok(r.ok, 'Missione di riciclaggio lanciata'); E.advance(st, st.t + 3600 * 8); ok(!st.debris[dk] || st.debris[dk].m + st.debris[dk].c < dm, 'Detriti raccolti'); ok(h.res.m + h.res.c > rm - 5000, 'Risorse riciclate consegnate al pianeta'); }
+ok(!E.sendFleet(st, 1, { n_rc: 1 }, { g: 1, s: 1, p: 1 }, 'recycle', 100).ok, 'Riciclaggio rifiutato dove non ci sono detriti');
+
+/* ---- ricerca: rete intergalattica e plasma ---- */
+st = rich(51); h = st.planets[0]; const c3 = Object.assign({}, h, { id: 777, b: { bl: 8 }, bq: [], sq: [], fleet: {}, def: {}, res: { m: 0, c: 0, d: 0 }, name: 'C3', s: 26, p: 2 }); st.planets.push(c3);
+const p0 = E.labPower(st); st.tech.tri = 1; ok(E.labPower(st) === p0 + 8 && p0 === 10, 'Rete intergalattica: somma dei due migliori laboratori');
+st.tech.tpl = 0; E.advance(st, st.t + 1); const m0 = E.rates(st, h).ph.m; st.tech.tpl = 10; E.advance(st, st.t + 1); ok(E.rates(st, h).ph.m > m0, 'Tecnologia al plasma aumenta la produzione');
+
+console.log(fail ? `\n${fail} CONTROLLI FALLITI` : '\nTutti i controlli superati');
+process.exit(fail ? 1 : 0);

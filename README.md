@@ -18,6 +18,11 @@ La partita si salva da sola nel browser (`localStorage`). Dal menu puoi esportar
 - **Ricerca e cantiere**: il laboratorio sblocca le tecnologie, valide per tutto l'impero. Il cantiere costruisce navi e difese e richiede la Fabbrica di robot.
 - **Colonie illimitate**: colonizza quanti pianeti vuoi. Dalla quinta colonia in poi produzione e ricerca di tutto l'impero calano un po' per ogni colonia, e le colonizzatrici costano di più. La ricerca Astrofisica riduce il malus.
 - **Pirati**: sui pianeti non colonizzati ci sono avamposti pirata. Ognuno ha un raggio d'azione e lancia periodicamente raid sulle tue colonie vicine, con avviso in anticipo. Per eradicarne uno: spiali, simula lo scontro dalla schermata Flotte, attacca. L'avamposto sparisce, ottieni bottino e taglia, il pianeta torna colonizzabile. Col tempo ne compaiono altri, più forti quanto più cresci.
+- **Energia**: ogni miniera mostra consumo e produzione prima di costruire; la Panoramica ha una tabella energetica con bilancio e deficit.
+- **Lune**: con Tecnologia iperspaziale 1 si costruisce una luna per pianeta (metallo 5.000.000, cristallo 1.500.000, deuterio 100.000). Edifici lunari: Base lunare (campi), Falange sensoriale (scansione a distanza degli avamposti, 5.000 deuterio), Portale iperspaziale (salto istantaneo tra lune, con ricarica). Le lune non producono, non subiscono raid e non contano come colonie.
+- **Detriti**: le battaglie lasciano un campo di detriti, raccoglibile con le Riciclatrici (missione Riciclaggio).
+- **Naniti**: la Fabbrica di naniti dimezza i tempi di costruzione per livello.
+- **Obiettivi**: la Missione in Panoramica è una lista di 18 traguardi; quelli raggiunti non ricompaiono.
 - **Tempo**: velocità da pausa a x1000 (predefinita x100). A pagina chiusa il tempo scorre a x10, fino a 7 giorni di gioco, con un riepilogo al ritorno.
 
 ## Struttura
@@ -39,6 +44,14 @@ Dopo aver modificato `src/`, rigenera la pagina:
 python3 build.py
 ```
 
+## Contenuti coperti
+
+- **Edifici**: miniere (metallo, cristallo, deuterio), Centrale solare, Centrale a fusione, Satelliti solari, Fabbrica dei robot, Cantiere navale, Laboratorio di ricerca, Depositi, Fabbrica di naniti, Base lunare, Falange sensoriale, Portale iperspaziale.
+- **Ricerche**: Energetica, Laser, Ionica, Iperspaziale, Plasma, Spionaggio, Computer, Astrofisica, Rete di ricerca intergalattica, Motori (combustione, impulso, iperspazio), Armi, Scudi, Corazze.
+- **Navi**: Cargo piccolo e grande, Caccia leggero e pesante, Incrociatore, Nave da battaglia, Incrociatore da battaglia, Bombardiere, Corazzata, Morte Nera, Riciclatrice, Sonda spia, Colonizzatrice.
+- **Difese**: Lanciamissili, Laser leggero e pesante, Cannone Gauss, Cannone ionico, Lanciaplasma, Cupola scudo piccola e grande.
+- **Flotte**: attacco, schieramento, trasporto, riciclaggio, spionaggio, colonizzazione.
+
 ## Test del motore
 
 Servono solo Node.js (nessuna dipendenza).
@@ -46,6 +59,10 @@ Servono solo Node.js (nessuna dipendenza).
 ```
 node tests/scenario.js                  # spia, attacco, colonizzazione, trasporto, determinismo, catch-up di 30 giorni
 node tests/bot.js 7 1500 full 12        # partita automatica: seed, ore di gioco, modalità, colonie massime
+```
+
+```
+node tests/features.js                  # copertura di edifici, ricerche, navi, difese, lune, falange, portale, naniti, riciclaggio
 ```
 
 Il motore è deterministico: salvando e ricaricando lo stato si ottiene lo stesso sviluppo.

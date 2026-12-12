@@ -14,7 +14,7 @@ const HALF = {
   n_col: ['....s', '...sW', '..sWW', '.sWcW', 'sWccc', 'sGGGg', 'sgggG', 'sGGGg', '.sgGG', '..tsn', '..t.y'],
   /* pirati */
   p_ship: ['..r..r', '.rrR.r', 'rRRrRr', 'rRyrRy', 'rRRrRr', '.rRrRr', '..Rr.r', '..R..r'],
-  p_big: ['r....r', 'rR..rrr', 'rrRrRRr', 'rRyRRyr', 'RrrrrRr', '.RrPPrR', '..RrrRR', '..R.RR.'],
+  p_big: ['.r....r', 'rR..rrr', 'rrRrRRr', 'rRyRRyr', 'RrrrrRr', '.RrPPrR', '..RrrRR', '..R.RR.'],
   p_base: ['.......y', '......yY', '......tt', '....sstt', '..sssRRt', '.sRRRrRt', 'ssRyyyRR', 'tsRyrrRr', 'tsRRRrRR', '.ttsttss', '..tt.ttt'],
   /* difese */
   d_rl: ['....s', '....s', '...rs', '...rs', '..sst', '.ssst', 'ttttt'],
@@ -29,7 +29,7 @@ const HALF = {
   bs: ['bWbWb', 'bnbnb', 'bWbWb', 'bnbnb', 'bWbWb', '....s', '....s', '..sss', '..ttt'],
   bf: ['..rrr', '.rooo', 'roooy', 'royyw', 'roooy', '.rooo', '..rrr', '..sss', '..ttt'],
   br: ['....y', '....s', '.ssss', 'sssss', 'sccss', 'sccss', 'sssss', '.stst', 'ttttt'],
-  by: ['....w', '...cw', '...cw', '..bcW', '.bbbc', '..bnn', 'tsssst', 'tttttt', 'kkkkkk'],
+  by: ['....w', '...cw', '...cw', '..bcW', '.bbbc', '..bnn', 'tssst', 'ttttt', 'kkkkk'],
   bl: ['...ss', '...ss', '..sgg', '.sggg', 'sgggg', 'sGGGG', 'sssss', '.....'],
   sm: ['sssss', 'sYYYY', 'sYyYY', 'sYYyY', 'sYYYy', 'sYyYY', 'sssss', 'ttttt'],
   sc: ['sssss', 'sCCCC', 'sCcCC', 'sCCcC', 'sCCCc', 'sCcCC', 'sssss', 'ttttt'],
@@ -45,6 +45,28 @@ const HALF = {
   tsp: ['.....', '..ccc', '.cwwc', 'cwbbw', 'cwbkw', 'cwbbw', '.cwwc', '..ccc', '.....'],
   tcm: ['t.t.t', 'sssss', 'tcccc', 'sccgc', 'tcgcc', 'sccgc', 'tcccc', 'sssss', 't.t.t'],
   tas: ['...vv', '.vvpp', 'vpppp', 'vpyyp', 'pyyyp', 'vpyyp', 'vpppp', '.vvpp', '...vv'],
+  /* aggiunte: navi */
+  n_ss: ['.....y', '.....s', 'bWbWbs', 'bnbnbc', 'bWbWbs', 'bnbnbs', '.....s', '....ty'],
+  n_bc: ['......w', '.....cw', '.....cW', '....bcW', 'c...bbc', 'cc..bbc', 'cbb.byb', 'cbbbbyb', 'wbnbbbb', 'wbnnbbb', '.rnnobb', '..roooy', '...rroy'],
+  n_bm: ['.....w', '....sw', '...ssW', '..sssb', '.ssttb', 'ssrrtb', 'sssrrb', 'tssssb', '.t.ooy', '...ooy'],
+  n_ds: ['.......w', '......sw', '.....ssW', '....sssW', '...sGGgW', '..ssGGgs', 'ssssssgs', 'sttttsss', 'tsssbbbs', 'tsssbyys', '.tt.rooy', '...rrooy', '....rroy'],
+  n_dst: ['.....sss', '...sWWss', '..sWWsss', '.sWsssss', '.ssssttk', 'ssssttkk', 'ssssssss', 'tttttttt', 'ssssssss', 'ssssssss', '.tssssss', '.ttsssss', '..ttssss', '...tttss', '.....ttt'],
+  n_rc: ['.....s', '..ssss', '.sYyyy', 'sYyyyy', 'sYyssy', 'tYyyyy', 'tsssss', '..t.oy', '....oy'],
+  /* difese */
+  d_ic: ['....c', '...cW', '..ccW', '..sbb', '.sbbb', 'ssttt', 'ttttt'],
+  d_pl: ['..G.gw', '..G.gw', '..Gpgg', '.sGppG', '.ssGGG', 'ssssss', 'tttttt'],
+  d_cg: ['...cccc', '.ccCCCC', 'ccC....', 'cC....b', 'cC...bb', 'cC..bbW', 'cCC.bWW', '.ccssss', '..ttttt'],
+  /* edifici e ricerche */
+  bn: ['..ccc', '.cWWW', 'cWbbb', 'cWbyb', 'cWbbb', '.cnnn', '..ccc', '..k.k'],
+  lb: ['..sss', '.sWcc', 'sWccc', 'sWccc', 'sssss', 'ttttt', 'stsst', 'tttst'],
+  ph: ['....r', '....s', 's...s', 'ss..s', 'sWsss', '.sWWW', '..sss', '...ss', '..ttt'],
+  jg: ['..vvvv', '.vVVVV', 'vV....', 'vV...c', 'vV..cW', 'vV.cWw', 'vV..cW', 'vV...c', 'vV....', '.vVVVV', '..vvvv'],
+  thy: ['..vvv', '.vVpp', 'vVp..', 'vp.pp', 'vp.pw', 'vp.pp', 'vVp..', '.vVpp', '..vvv'],
+  tio: ['c...c', '.c.c.', '..cWc', '.cWwW', 'ccwww', '.cWwW', '..cWc', '.c.c.', 'c...c'],
+  tpl: ['..ggg', '.gGGG', 'gGppp', 'gGpyp', 'gGppp', '.gGGG', '..ggg'],
+  tri: ['y.c.c', '.c.c.', 'c.ccc', '.cyyy', 'cccyy', '.cyyy', 'c.ccc', '.c.c.', 'y.c.c'],
+  thd: ['....c', '...cc', '..cWc', '.cWwW', 'cWwww', '.cWwW', '..ccc', '...bb', '....b'],
+  moon: ['..sss', '.sWWW', 'sWWWt', 'sWWtt', 'sWtss', 'ssssW', '.sstt', '..ttt'],
   /* varie */
   alert: ['....r', '....r', '...rw', '...rw', '....r', '.....', '....r'],
   skull: ['.wwww', 'wwwww', 'wkkww', 'wkkww', '.wwww', '..w.w', '..www'],
@@ -71,7 +93,7 @@ function css(names) {
 /* pianeti procedurali 32x32 */
 const PLAN = {
   terra: ['#0b1d52', '#1e4fbf', '#3f8f3a', '#9be27a'], ocean: ['#0a2a63', '#1666d6', '#3cb0ff', '#e8f6ff'], desert: ['#5b2a10', '#b4531c', '#e49a3a', '#ffe08a'],
-  lava: ['#1a0a10', '#5a1020', '#c93a1a', '#ffb02e'], ice: ['#2a4a7a', '#7fb3e6', '#cfeeff', '#ffffff'], gas: ['#3a1670', '#8a3fc7', '#ff6fb5', '#ffd27a'],
+  lava: ['#1a0a10', '#5a1020', '#c93a1a', '#ffb02e'], ice: ['#2a4a7a', '#7fb3e6', '#cfeeff', '#ffffff'], gas: ['#3a1670', '#8a3fc7', '#ff6fb5', '#ffd27a'], moon: ['#1f222d', '#555b6e', '#9097ad', '#d6dae8'],
 };
 function vnoise(seed) {
   const g = []; let s = seed | 0 || 1; const r = () => { s = Math.imul(s ^ s >>> 15, 2246822519) + 1013904223 | 0; return ((s ^ s >>> 13) >>> 0) / 4294967296; };
