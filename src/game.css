@@ -65,8 +65,8 @@ h2{font-size:12px;font-weight:700;color:#fff;background:linear-gradient(90deg,va
 .pl .t{min-width:0;flex:1}.pl .n{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
 .pl .c{color:var(--dim);font-size:11.5px}.pl.sel .c{color:#dbe7ff}.pl .bd{display:flex;gap:3px;align-items:center}
 .tag{font-size:10px;font-weight:700;padding:1px 4px;background:var(--face2);color:var(--cyan)}.tag.y{color:var(--yel)}.tag.r{background:#b3342f;color:#fff}
-img.px,.pl img,.planet-head img{image-rendering:pixelated;flex:none}
-.sp{display:inline-block;flex:none;background-size:100% 100%;image-rendering:pixelated}
+img.px,.pl img,.planet-head img{image-rendering:auto;flex:none}
+.sp{display:inline-block;flex:none;background-size:100% 100%;image-rendering:auto}
 #tabs{display:flex;gap:2px;flex-wrap:wrap;margin-bottom:10px;border-bottom:2px solid var(--hi);padding-bottom:0}
 #tabs .btn{background:var(--face2);color:var(--dim);border-color:var(--hi) var(--lo) transparent var(--hi);padding:5px 12px;margin-bottom:-2px}
 #tabs .btn.on{background:var(--face);color:var(--fg);border-color:var(--hi) var(--lo) var(--face) var(--hi);border-top:3px solid var(--yel);padding-top:4px}
