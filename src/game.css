@@ -123,14 +123,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .tile .no{position:absolute;left:4px;top:2px;font-size:10px;color:var(--dim)}.tile .tic{display:flex;height:30px;align-items:center}.tile .lb{font-size:10px;color:var(--dim);line-height:1}
 .tile .deb{position:absolute;right:5px;top:5px;width:8px;height:8px;background:var(--org)}
 @media(max-width:520px){.tiles{grid-template-columns:repeat(3,1fr)}}
-/* tema chiaro */
-:root[data-theme=light]{
-  --bg:#e6ebf4;--face:#f5f7fc;--face2:#e1e7f3;--hi:#ffffff;--lo:#7d89a8;--line:#b6c0d8;--sunk:#ffffff;
-  --title1:#1d4cae;--title2:#5a93ea;--fg:#1a2237;--dim:#566280;
-  --cyan:#0b72b5;--yel:#8f6200;--grn:#1b8237;--red:#c22b2b;--org:#b86100;--mag:#7a3fc4;
-  --m:#5a647c;--c:#0b72b5;--d:#1b8237;--e:#b8860b;
-  --btn:#2b5cc0;--btn-hi:#5f8fe6;--btn-lo:#10285c;--alert:#fbe3e1;--alertb:#a31f1f;color-scheme:light}
-:root[data-theme=light] #stars{display:none}
+
 .pl.sel .n{color:#fff}
 #ctl,#ctl .grp{flex-wrap:wrap;max-width:100%}
 

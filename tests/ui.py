@@ -24,7 +24,7 @@ with sync_playwright() as p:
     ok(pg.evaluate("document.querySelectorAll('.card.ach').length") == 50 and pg.evaluate("document.querySelectorAll('.card.ach.done').length") >= 2, 'Scheda Achievement: 50 carte e sblocchi in tempo reale')
     ok(pg.evaluate("document.querySelectorAll('.abar .seg').length") == 4, 'Barra di completamento con 4 gradi')
     pg.evaluate("__game.act('tab',{id:'over'})")
-    pg.click('[data-act=theme]'); ok(pg.evaluate("document.documentElement.dataset.theme") == 'light', 'Tema chiaro')
+    ok(pg.evaluate("document.documentElement.dataset.theme") == 'dark', 'Grafica sempre scura')
     pg.click('[data-act=menu]'); pg.click('[data-act=slotsave][data-i="1"]'); ok(pg.evaluate("!!localStorage.getItem('frontiera-stellare-v1-s1')"), 'Slot di salvataggio')
     pg.click('[data-act=close]')
     pg.set_viewport_size({'width': 400, 'height': 800})

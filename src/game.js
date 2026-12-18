@@ -36,7 +36,7 @@ function apply(d) { st = d.st; ui.speed = d.speed || 100; ui.paused = !!d.paused
 function fresh() { st = E.newGame(); E.advance(st, 1); ui.sel = 1; ui.seen = 0; ui.mapG = 1; ui.mapS = 25; ui.tab = 'over'; F.ships = {}; }
 
 /* ---------- tema ---------- */
-function setTheme(t) { ui.theme = t === 'light' ? 'light' : 'dark'; document.documentElement.dataset.theme = ui.theme; try { localStorage.setItem('frontiera-theme', ui.theme); } catch (e) { } }
+function setTheme() { ui.theme = 'dark'; document.documentElement.dataset.theme = ui.theme; try { localStorage.removeItem('frontiera-theme'); } catch (e) { } }
 
 /* ---------- consigli ---------- */
 const GOALS = [
@@ -83,7 +83,7 @@ function renderHud() {
 }
 function renderCtl() {
   const sp = [1, 10, 100, 1000].map(x => `<button class="btn sm ${!ui.paused && ui.speed === x ? 'on' : ''}" data-act="speed" data-v="${x}">x${x}</button>`).join('');
-  $('#ctl').innerHTML = `<div class="grp"><button class="btn sm ${ui.paused ? 'on' : 'ghost'}" data-act="pause">${ui.paused ? 'PAUSA' : 'II'}</button>${sp}</div><div class="grp"><button class="btn sm ghost" data-act="theme" title="Cambia tema chiaro/scuro">${ui.theme === 'light' ? 'Tema scuro' : 'Tema chiaro'}</button><button class="btn sm ghost" data-act="help">AIUTO</button><button class="btn sm ghost" data-act="menu">MENU</button></div>`;
+  $('#ctl').innerHTML = `<div class="grp"><button class="btn sm ${ui.paused ? 'on' : 'ghost'}" data-act="pause">${ui.paused ? 'PAUSA' : 'II'}</button>${sp}</div><div class="grp"><button class="btn sm ghost" data-act="help">AIUTO</button><button class="btn sm ghost" data-act="menu">MENU</button></div>`;
 }
 function renderAlerts() {
   const inc = st.missions.filter(m => m.side === 'e' && m.phase === 'out').sort((a, b) => a.tArr - b.tArr);
@@ -493,7 +493,7 @@ function intro() {
   modal(`<h2>BENVENUTO, COMANDANTE</h2><p>Hai un pianeta, poche risorse e dei pirati nei dintorni. Costruisci un impero di colonie illimitate e ripulisci la frontiera.</p><p>1. Costruisci energia e miniere.<br>2. Ricerca e cantiere per navi e difese.<br>3. Spia gli avamposti pirata nella Mappa e eradicali.<br>4. Colonizza i pianeti liberati.</p><p class="dim">Il primo raid pirata arriva dopo almeno 60 ore di gioco: con la velocità predefinita x100 sono circa 40 minuti reali. Prepara le difese prima.</p><div class="row"><button class="btn" data-act="close">INIZIA</button><button class="btn ghost" data-act="help">REGOLE</button></div>`);
 }
 function boot() {
-  try { setTheme(localStorage.getItem('frontiera-theme')); } catch (e) { setTheme('dark'); }
+  setTheme('dark');
   $('#spcss').textContent = S.css(S.names());
   let d = null; try { const raw = localStorage.getItem(SAVE); if (raw) d = parseSave(raw); } catch (e) { d = null; }
   if (d) {
