@@ -133,3 +133,24 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 :root[data-theme=light] #stars{display:none}
 .pl.sel .n{color:#fff}
 #ctl,#ctl .grp{flex-wrap:wrap;max-width:100%}
+
+/* achievement */
+:root{--bronze:#c9803a;--silver:#b9c3d6;--gold:#f0c430;--plat:#7fe0f0}
+.medal{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;flex:none;font-size:20px;color:rgba(0,0,0,.55);text-shadow:0 1px 0 rgba(255,255,255,.5);border:2px solid rgba(0,0,0,.45);box-shadow:inset 2px 2px 0 rgba(255,255,255,.55),inset -3px -3px 0 rgba(0,0,0,.3),0 2px 0 rgba(0,0,0,.35)}
+.medal.sm{width:16px;height:16px;font-size:10px;border-width:1px;box-shadow:inset 1px 1px 0 rgba(255,255,255,.55),inset -1px -1px 0 rgba(0,0,0,.3);vertical-align:-3px}
+.medal.lg{width:64px;height:64px;font-size:34px;border-width:3px}
+.medal.bronze{background:radial-gradient(circle at 32% 28%,#f1c08a,var(--bronze) 55%,#7a4515)}
+.medal.silver{background:radial-gradient(circle at 32% 28%,#fff,var(--silver) 55%,#6f7a90)}
+.medal.gold{background:radial-gradient(circle at 32% 28%,#fff3b0,var(--gold) 55%,#a67c00)}
+.medal.platinum{background:radial-gradient(circle at 32% 28%,#ffffff,var(--plat) 55%,#2f8fa3)}
+.medal.none{background:var(--face2);color:var(--dim);text-shadow:none}
+.arank{display:flex;gap:14px;align-items:center;margin-bottom:12px}.arank .rk{font-size:22px}
+.abar{display:flex;gap:4px}.abar .seg{min-width:0}
+.abar .bar{height:16px;background:var(--sunk);border:2px solid;border-color:var(--lo) var(--hi) var(--hi) var(--lo);margin:0;padding:0}
+.abar .bar i{display:block;height:100%}
+.seg.bronze .bar i{background:linear-gradient(#f1c08a,var(--bronze))}.seg.silver .bar i{background:linear-gradient(#fff,var(--silver))}.seg.gold .bar i{background:linear-gradient(#fff3b0,var(--gold))}.seg.platinum .bar i{background:linear-gradient(#fff,var(--plat))}
+.abar .sl{display:flex;gap:5px;align-items:center;margin-top:5px;font-size:13px;color:var(--dim)}.abar .sl b{margin-left:auto;color:var(--fg)}.seg.got .sl{color:var(--fg)}
+.card.ach.todo{opacity:.82}.card.ach.todo .medal{filter:grayscale(.85) brightness(.8)}
+.card.ach.done.bronze{border-color:var(--bronze)}.card.ach.done.silver{border-color:var(--silver)}.card.ach.done.gold{border-color:var(--gold)}.card.ach.done.platinum{border-color:var(--plat)}
+.card.ach h3{margin:0}.card.ach .ch{align-items:center}
+.card.ach .pb{height:8px}.card.ach.bronze .pb i{background:var(--bronze)}.card.ach.silver .pb i{background:var(--silver)}.card.ach.gold .pb i{background:var(--gold)}.card.ach.platinum .pb i{background:var(--plat)}

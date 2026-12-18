@@ -142,6 +142,27 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .pl.sel .n{color:#fff}
 #ctl,#ctl .grp{flex-wrap:wrap;max-width:100%}
 
+/* achievement */
+:root{--bronze:#c9803a;--silver:#b9c3d6;--gold:#f0c430;--plat:#7fe0f0}
+.medal{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;flex:none;font-size:20px;color:rgba(0,0,0,.55);text-shadow:0 1px 0 rgba(255,255,255,.5);border:2px solid rgba(0,0,0,.45);box-shadow:inset 2px 2px 0 rgba(255,255,255,.55),inset -3px -3px 0 rgba(0,0,0,.3),0 2px 0 rgba(0,0,0,.35)}
+.medal.sm{width:16px;height:16px;font-size:10px;border-width:1px;box-shadow:inset 1px 1px 0 rgba(255,255,255,.55),inset -1px -1px 0 rgba(0,0,0,.3);vertical-align:-3px}
+.medal.lg{width:64px;height:64px;font-size:34px;border-width:3px}
+.medal.bronze{background:radial-gradient(circle at 32% 28%,#f1c08a,var(--bronze) 55%,#7a4515)}
+.medal.silver{background:radial-gradient(circle at 32% 28%,#fff,var(--silver) 55%,#6f7a90)}
+.medal.gold{background:radial-gradient(circle at 32% 28%,#fff3b0,var(--gold) 55%,#a67c00)}
+.medal.platinum{background:radial-gradient(circle at 32% 28%,#ffffff,var(--plat) 55%,#2f8fa3)}
+.medal.none{background:var(--face2);color:var(--dim);text-shadow:none}
+.arank{display:flex;gap:14px;align-items:center;margin-bottom:12px}.arank .rk{font-size:22px}
+.abar{display:flex;gap:4px}.abar .seg{min-width:0}
+.abar .bar{height:16px;background:var(--sunk);border:2px solid;border-color:var(--lo) var(--hi) var(--hi) var(--lo);margin:0;padding:0}
+.abar .bar i{display:block;height:100%}
+.seg.bronze .bar i{background:linear-gradient(#f1c08a,var(--bronze))}.seg.silver .bar i{background:linear-gradient(#fff,var(--silver))}.seg.gold .bar i{background:linear-gradient(#fff3b0,var(--gold))}.seg.platinum .bar i{background:linear-gradient(#fff,var(--plat))}
+.abar .sl{display:flex;gap:5px;align-items:center;margin-top:5px;font-size:13px;color:var(--dim)}.abar .sl b{margin-left:auto;color:var(--fg)}.seg.got .sl{color:var(--fg)}
+.card.ach.todo{opacity:.82}.card.ach.todo .medal{filter:grayscale(.85) brightness(.8)}
+.card.ach.done.bronze{border-color:var(--bronze)}.card.ach.done.silver{border-color:var(--silver)}.card.ach.done.gold{border-color:var(--gold)}.card.ach.done.platinum{border-color:var(--plat)}
+.card.ach h3{margin:0}.card.ach .ch{align-items:center}
+.card.ach .pb{height:8px}.card.ach.bronze .pb i{background:var(--bronze)}.card.ach.silver .pb i{background:var(--silver)}.card.ach.gold .pb i{background:var(--gold)}.card.ach.platinum .pb i{background:var(--plat)}
+
 </style>
 <style id="spcss"></style>
 </head>
@@ -458,6 +479,7 @@ function completeBuild(st, pl) {
   else { pl.b[b.id] = b.lvl; log(st, `${pl.name}: ${nameOf(b.id)} livello ${b.lvl} completato.`, 'ok'); }
   startBuild(st, pl);
 }
+const bump = (st, k, n) => { st.stats[k] = (st.stats[k] || 0) + (n == null ? 1 : n); };
 function createMoon(st, pl) {
   const mo = { id: st.nid++, name: 'Luna di ' + pl.name, moon: true, parent: pl.id, g: pl.g, s: pl.s, p: pl.p, temp: pl.temp, fields: 0, kind: 'moon', v: pl.v, res: { m: 0, c: 0, d: 0 }, b: {}, bq: [], fleet: {}, def: {}, sq: [], jgReady: 0 };
   st.planets.push(mo); return mo;
@@ -565,7 +587,7 @@ function cancelUnit(st, pid, idx) {
 }
 function unitDone(st, pl) {
   const s = pl.sq[0], u = UNITS[s.id]; st.ver++;
-  addTo(u.kind === 'def' ? pl.def : pl.fleet, s.id, 1);
+  addTo(u.kind === 'def' ? pl.def : pl.fleet, s.id, 1); bump(st, 'built');
   s.done++; s.us += s.ut;
   if (s.done >= s.n) { pl.sq.shift(); st.ver++; log(st, `${pl.name}: completati ${s.n} × ${u.n}.`, 'ok'); startUnit(st, pl); }
 }
@@ -683,7 +705,7 @@ function handleMission(st, m) {
   if (m.type === 'transport' || m.type === 'deploy') {
     const tp = planetAt(st, to.g, to.s, to.p, !!to.m);
     if (!tp) { log(st, 'Destinazione non raggiungibile: la flotta rientra.', 'warn'); return startBack(st, m); }
-    for (const k of RES) tp.res[k] += m.cargo[k] || 0;
+    for (const k of RES) tp.res[k] += m.cargo[k] || 0; bump(st, m.type === 'transport' ? 'transports' : 'deploys');
     if (m.type === 'deploy') { for (const id in m.fleet) addTo(tp.fleet, id, m.fleet[id]); dropMission(st, m); log(st, `Flotta schierata su ${tp.name}.`, 'ok'); return; }
     m.cargo = { m: 0, c: 0, d: 0 }; log(st, `Carico consegnato a ${tp.name}.`, 'ok'); return startBack(st, m);
   }
@@ -700,7 +722,7 @@ function handleMission(st, m) {
     const got = { m: 0, c: 0, d: 0 }; let left = cap;
     got.m = Math.min(Math.floor(d.m), left); left -= got.m; got.c = Math.min(Math.floor(d.c), left);
     d.m -= got.m; d.c -= got.c; if (d.m + d.c < 1) delete st.debris[k];
-    m.cargo = got; log(st, `Riciclati ${got.m} metallo e ${got.c} cristallo in ${k}.`, 'ok'); return startBack(st, m);
+    bump(st, 'recycled', got.m + got.c); m.cargo = got; log(st, `Riciclati ${got.m} metallo e ${got.c} cristallo in ${k}.`, 'ok'); return startBack(st, m);
   }
   const o = st.outposts[key(to.g, to.s, to.p)];
   if (!o) { log(st, 'Nessun avamposto in ' + to.g + ':' + to.s + ':' + to.p + ': la flotta rientra.', 'warn'); return startBack(st, m); }
@@ -731,7 +753,7 @@ function phalanxScan(st, pid, okey) {
   for (const x of raids) { const t = planetById(st, x.target); lines.push(`Verso ${t ? t.name : '?'}: arrivo tra ${Math.max(0, Math.round(x.tArr - st.t))} s.`); }
   st.intel[o.key] = it;
   addReport(st, { kind: 'spy', ok: 'neutral', title: `Falange ${o.key}`, lines, intel: it });
-  return { ok: true };
+  bump(st, 'scans'); return { ok: true };
 }
 const jgCooldown = pl => 3600 * Math.pow(0.9, Math.max(0, (pl.b.jg || 1) - 1));
 function jumpFleet(st, fromId, toId, fleet) {
@@ -744,11 +766,11 @@ function jumpFleet(st, fromId, toId, fleet) {
   if (!Object.keys(moved).length) return { ok: false, err: 'Seleziona almeno una nave' };
   for (const id in moved) { addTo(a.fleet, id, -moved[id]); addTo(b.fleet, id, moved[id]); }
   a.jgReady = b.jgReady = st.t + Math.max(jgCooldown(a), jgCooldown(b));
-  log(st, `Salto: flotta spostata da ${a.name} a ${b.name}.`, 'ok'); st.ver++; return { ok: true };
+  bump(st, 'jumps'); log(st, `Salto: flotta spostata da ${a.name} a ${b.name}.`, 'ok'); st.ver++; return { ok: true };
 }
 function doSpy(st, m, o) {
   const mySpy = st.tech.tsp || 0, pSpy = Math.floor(o.level / 2), dd = mySpy - pSpy, probes = m.fleet.n_sp || 0;
-  const s = probes - 1 + Math.sign(dd) * dd * dd;
+  const s = probes - 1 + Math.sign(dd) * dd * dd; bump(st, 'spies');
   const it = { t: st.t, level: o.level, key: o.key };
   const lines = [`Avamposto pirata livello ${o.level} in ${o.g}:${o.s}:${o.p}.`];
   it.loot = { m: Math.floor(o.loot.m), c: Math.floor(o.loot.c), d: Math.floor(o.loot.d) };
@@ -784,7 +806,7 @@ function doAttack(st, m, o, pl) {
     let capLeft = capacity(m.fleet); const got = { m: 0, c: 0, d: 0 };
     for (const k of RES) { const t = Math.min(Math.floor(o.loot[k]), capLeft); got[k] = t; capLeft -= t; }
     m.cargo = got; const bt = (OTYPE[o.type] || OTYPE.raider).bounty; m.bounty = { m: 5000 * o.level * bt, c: 3000 * o.level * bt, d: 1000 * o.level * bt };
-    delete st.outposts[o.key]; delete st.intel[o.key]; st.cleared[o.key] = 1; st.stats.kills++;
+    delete st.outposts[o.key]; delete st.intel[o.key]; st.cleared[o.key] = 1; st.stats.kills++; if (o.type === 'fortress') bump(st, 'fortKills');
     st.respawn.push(st.t + (48 + rnd(st) * 72) * H); st.respawn.sort((x, y) => x - y);
     lines.push('AVAMPOSTO ERADICATO! Il pianeta è di nuovo libero.');
     lines.push(`Bottino: ${got.m} metallo, ${got.c} cristallo, ${got.d} deuterio, più taglia di ${m.bounty.m}/${m.bounty.c}/${m.bounty.d} alla consegna.`);
@@ -870,6 +892,79 @@ function spawnOutpost(st) {
   }
 }
 
+
+/* ------------------------------ achievement ------------------------------ */
+const sx = (st, k) => st.stats[k] || 0, maxB = (st, id) => Math.max(0, ...st.planets.map(p => p.b[id] || 0)), T = (st, id) => st.tech[id] || 0;
+const shipsOf = (st, ids) => st.planets.reduce((a, p) => a + ids.reduce((b, i) => b + (p.fleet[i] || 0), 0), 0);
+const defOf = (st, id) => st.planets.reduce((a, p) => a + (p.def[id] || 0), 0);
+const dayOf = st => st.t / 86400;
+const ACH = [
+  /* bronzo */
+  ['a01', 'bronze', 'Si comincia', 'Costruisci una Miniera di metallo.', st => maxB(st, 'bm'), 1],
+  ['a02', 'bronze', 'Luce solare', 'Porta la Centrale solare a livello 3.', st => maxB(st, 'bs'), 3],
+  ['a03', 'bronze', 'Scienziato', 'Costruisci un Laboratorio di ricerca.', st => maxB(st, 'bl'), 1],
+  ['a04', 'bronze', 'Cantiere aperto', 'Costruisci un Cantiere spaziale.', st => maxB(st, 'by'), 1],
+  ['a05', 'bronze', 'Prime unità', 'Costruisci 10 navi o difese.', st => sx(st, 'built'), 10],
+  ['a06', 'bronze', 'Linea di difesa', 'Possiedi 10 Lanciamissili.', st => defOf(st, 'd_rl'), 10],
+  ['a07', 'bronze', 'Occhi aperti', 'Spia un avamposto pirata.', st => sx(st, 'spies'), 1],
+  ['a08', 'bronze', 'Primo sangue', 'Eradica un avamposto pirata.', st => sx(st, 'kills'), 1],
+  ['a09', 'bronze', 'Pioniere', 'Fonda la seconda colonia.', st => colonyCount(st), 2],
+  ['a10', 'bronze', 'Respinti', 'Respingi un raid pirata.', st => sx(st, 'raidsRepelled'), 1],
+  ['a11', 'bronze', 'Corriere', 'Consegna un carico a una tua colonia.', st => sx(st, 'transports'), 1],
+  ['a12', 'bronze', 'Investitore', 'Spendi 10.000 risorse in costruzioni e ricerche.', st => st.spent, 10000],
+  ['a13', 'bronze', 'Curioso', 'Ricerca 5 tecnologie diverse.', st => Object.keys(TECH).filter(k => T(st, k) >= 1).length, 5],
+  ['a14', 'bronze', 'Scorte al sicuro', 'Magazzino metallo a livello 3.', st => maxB(st, 'sm'), 3],
+  ['a15', 'bronze', 'Pieno di deuterio', 'Sintetizzatore di deuterio a livello 5.', st => maxB(st, 'bd'), 5],
+  ['a16', 'bronze', 'Primi punti', 'Raggiungi 10 punti.', st => score(st), 10],
+  ['a17', 'bronze', 'Una settimana', 'Sopravvivi 7 giorni di gioco.', st => dayOf(st), 7],
+  ['a18', 'bronze', 'Spazzino', 'Raccogli detriti con le Riciclatrici.', st => sx(st, 'recycled'), 1],
+  ['a19', 'bronze', 'Esploratore', 'Compi 3 missioni di spionaggio.', st => sx(st, 'spies'), 3],
+  ['a20', 'bronze', 'Robotica', 'Fabbrica di robot a livello 5.', st => maxB(st, 'br'), 5],
+  /* argento */
+  ['a21', 'silver', 'Magnate dei metalli', 'Miniera di metallo a livello 15.', st => maxB(st, 'bm'), 15],
+  ['a22', 'silver', 'Fusione', 'Costruisci un Reattore a fusione.', st => maxB(st, 'bf'), 1],
+  ['a23', 'silver', 'Piccolo impero', 'Possiedi 5 colonie.', st => colonyCount(st), 5],
+  ['a24', 'silver', 'Cacciatore', 'Eradica 5 avamposti pirata.', st => sx(st, 'kills'), 5],
+  ['a25', 'silver', 'Armi pronte', 'Tecnologia delle armi a livello 5.', st => T(st, 'twe'), 5],
+  ['a26', 'silver', 'Scudi alzati', 'Tecnologia degli scudi a livello 5.', st => T(st, 'tsh'), 5],
+  ['a27', 'silver', 'Corazza rinforzata', 'Tecnologia della corazza a livello 5.', st => T(st, 'tar'), 5],
+  ['a28', 'silver', 'Spinta a impulso', 'Propulsore a impulso a livello 5.', st => T(st, 'tim'), 5],
+  ['a29', 'silver', 'Arsenale', 'Costruisci 200 navi o difese.', st => sx(st, 'built'), 200],
+  ['a30', 'silver', 'Naniti', 'Costruisci una Fabbrica di naniti.', st => maxB(st, 'bn'), 1],
+  ['a31', 'silver', 'Luna nostra', 'Costruisci una luna.', st => st.planets.filter(p => p.moon).length, 1],
+  ['a32', 'silver', 'Riciclatore', 'Raccogli 100.000 unità di detriti.', st => sx(st, 'recycled'), 100000],
+  ['a33', 'silver', 'Sentinella', 'Respingi 10 raid pirata.', st => sx(st, 'raidsRepelled'), 10],
+  ['a34', 'silver', 'Spia esperta', 'Tecnologia di spionaggio a livello 8.', st => T(st, 'tsp'), 8],
+  ['a35', 'silver', 'Capitalista', 'Spendi 1.000.000 di risorse.', st => st.spent, 1e6],
+  /* oro */
+  ['a36', 'gold', 'Imperatore', 'Possiedi 10 colonie.', st => colonyCount(st), 10],
+  ['a37', 'gold', 'Cacciatore di taglie', 'Eradica 15 avamposti pirata.', st => sx(st, 'kills'), 15],
+  ['a38', 'gold', 'Abbattifortezze', 'Eradica una Fortezza pirata.', st => sx(st, 'fortKills'), 1],
+  ['a39', 'gold', 'Radar lunare', 'Esegui 10 scansioni con la Falange.', st => sx(st, 'scans'), 10],
+  ['a40', 'gold', 'Salto quantico', 'Esegui 5 salti con il Portale iperspaziale.', st => sx(st, 'jumps'), 5],
+  ['a41', 'gold', 'Flotta pesante', 'Possiedi 10 Incrociatori da battaglia o Corazzate.', st => shipsOf(st, ['n_bc', 'n_ds']), 10],
+  ['a42', 'gold', 'Plasma', 'Tecnologia al plasma a livello 8.', st => T(st, 'tpl'), 8],
+  ['a43', 'gold', 'Astrofisico', 'Astrofisica a livello 8.', st => T(st, 'tas'), 8],
+  ['a44', 'gold', 'Rete di laboratori', 'Rete di ricerca intergalattica a livello 4.', st => T(st, 'tri'), 4],
+  ['a45', 'gold', 'Muro d\'acciaio', 'Respingi 25 raid pirata.', st => sx(st, 'raidsRepelled'), 25],
+  /* platino */
+  ['a46', 'platinum', 'Morte Nera', 'Possiedi una Morte Nera.', st => shipsOf(st, ['n_dst']), 1],
+  ['a47', 'platinum', 'Grande impero', 'Possiedi 20 colonie.', st => colonyCount(st), 20],
+  ['a48', 'platinum', 'Frontiera pulita', 'Eradica 40 avamposti pirata.', st => sx(st, 'kills'), 40],
+  ['a49', 'platinum', 'Magnate galattico', 'Spendi 100.000.000 di risorse.', st => st.spent, 1e8],
+  ['a50', 'platinum', 'Leggenda', 'Ottieni tutti gli altri 49 achievement.', st => Object.keys(st.ach || {}).filter(k => k !== 'a50').length, 49],
+];
+const ACH_RANKS = [['bronze', 'Bronzo', 12], ['silver', 'Argento', 25], ['gold', 'Oro', 38], ['platinum', 'Platino', 50]];
+function achStatus(st) {
+  st.ach = st.ach || {};
+  return ACH.map(a => { const cur = Math.max(0, Math.min(a[5], Math.floor(a[4](st) + 1e-9))); return { id: a[0], tier: a[1], title: a[2], desc: a[3], cur, max: a[5], done: st.ach[a[0]] != null || cur >= a[5], t: st.ach[a[0]] }; });
+}
+function achCheck(st) {
+  st.ach = st.ach || {}; const fresh = [];
+  for (const a of ACH) { if (st.ach[a[0]] != null) continue; if (a[4](st) >= a[5] - 1e-9) { st.ach[a[0]] = st.t; fresh.push(a[0]); } }
+  if (fresh.length) st.ver++; return fresh;
+}
+
 /* ------------------------------ simulazione ------------------------------ */
 function process(st) {
   const t = st.t + 1e-6; let again = true, loops = 0;
@@ -931,7 +1026,7 @@ function empireTotals(st) {
 
 const api = {
   H, NG, NS, NP, RES, RN, BLD, TECH, SHIP, DEF, UNITS, SHIP_IDS, DEF_IDS, nameOf, newGame, advance, worldAt, tileState, dist, key,
-  planetById, planetAt, moonOf, colonyCount, fieldsOf, satEnergy, labPower, SAT, SAT_IDS, YARD_IDS, MOON, MOON_B, MOON_ONLY, DRIVE_BONUS, PHALANX_COST, buildAllowed, moonInfo, buildMoon, phalanxScan, phalanxRange, jumpFleet, jgCooldown, rates, energyInfo, solarNeeded, energyUse, energyGen, fusionDeut, capOf, empireFactor, labLevel, buildInfo, enqueueBuild, cancelBuild, massBuild, massBuildTo, massUnit, OTYPE, baseOf, researchInfo, enqueueResearch, cancelResearch,
+  planetById, planetAt, moonOf, colonyCount, fieldsOf, satEnergy, labPower, SAT, SAT_IDS, YARD_IDS, MOON, MOON_B, MOON_ONLY, DRIVE_BONUS, PHALANX_COST, buildAllowed, moonInfo, buildMoon, phalanxScan, phalanxRange, jumpFleet, jgCooldown, rates, energyInfo, solarNeeded, energyUse, energyGen, fusionDeut, capOf, empireFactor, labLevel, buildInfo, enqueueBuild, cancelBuild, ACH, ACH_RANKS, achStatus, achCheck, massBuild, massBuildTo, massUnit, OTYPE, baseOf, researchInfo, enqueueResearch, cancelResearch,
   unitInfo, unitCost, maxAffordable, enqueueUnit, cancelUnit, flightInfo, sendFleet, recall, maxSlots, usedSlots, shipSpeed, capacity,
   pirateBase, pirateCap, reachOf, threats, empireTotals, score, reqList, battle, canPay, valueOf,
 };
@@ -1122,11 +1217,11 @@ const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || d
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const KIND = { terra: 'Terrestre', ocean: 'Oceanico', desert: 'Desertico', lava: 'Vulcanico', ice: 'Ghiacciato', gas: 'Gassoso', moon: 'Luna' };
 const TYPES = { attack: 'Attacco', spy: 'Spionaggio', colonize: 'Colonizzazione', transport: 'Trasporto', deploy: 'Schieramento', recycle: 'Riciclaggio' };
-const TABS = [['over', 'Panoramica'], ['build', 'Edifici'], ['res', 'Ricerca'], ['yard', 'Cantiere'], ['def', 'Difese'], ['fleet', 'Flotte'], ['map', 'Mappa'], ['thr', 'Minacce'], ['rep', 'Rapporti'], ['emp', 'Impero']];
+const TABS = [['over', 'Panoramica'], ['build', 'Edifici'], ['res', 'Ricerca'], ['yard', 'Cantiere'], ['def', 'Difese'], ['fleet', 'Flotte'], ['map', 'Mappa'], ['thr', 'Minacce'], ['rep', 'Rapporti'], ['emp', 'Impero'], ['ach', 'Achievement']];
 const WAR = ['n_fl', 'n_fp', 'n_cr', 'n_bs', 'n_bc', 'n_bm', 'n_ds', 'n_dst'];
 
 let st, last = Date.now(), lastVer = -1, saveAt = 0, pending = false, pressing = false;
-const ui = { theme: 'dark', repF: 'all', mapP: 0, massLvl: 5, massQ: 10, massU: 'd_rl', tab: 'over', sel: 1, speed: 100, paused: false, mapG: 1, mapS: 25, open: {}, qty: {}, seen: 0, massSel: 'bm', welcomed: false };
+const ui = { achF: 'all', theme: 'dark', repF: 'all', mapP: 0, massLvl: 5, massQ: 10, massU: 'd_rl', tab: 'over', sel: 1, speed: 100, paused: false, mapG: 1, mapS: 25, open: {}, qty: {}, seen: 0, massSel: 'bm', welcomed: false };
 const F = { m: false, jt: 0, ships: {}, g: 1, s: 27, p: 5, type: 'attack', spd: 100, cargo: { m: 0, c: 0, d: 0 } };
 
 /* ---------- utilità ---------- */
@@ -1148,7 +1243,7 @@ const dist2 = (a, b) => E.dist(a, b);
 function snapshot() { return JSON.stringify({ v: 2, real: Date.now(), speed: ui.speed, paused: ui.paused, sel: ui.sel, seen: ui.seen, st }, (k, v) => k[0] === '_' ? undefined : v); }
 function save() { try { localStorage.setItem(SAVE, snapshot()); } catch (e) { } }
 function parseSave(raw) { const d = JSON.parse(raw); if (!d || !d.st || !Array.isArray(d.st.planets) || !d.st.outposts) throw new Error('Salvataggio non valido'); d.old = (d.v || 1) < 2; return d; }
-function migrate(s) { s.debris = s.debris || {}; s.goals = s.goals || {}; s.cleared = s.cleared || {}; s.respawn = s.respawn || []; for (const p of s.planets) { p.b = p.b || {}; p.bq = p.bq || []; p.sq = p.sq || []; p.fleet = p.fleet || {}; p.def = p.def || {}; } for (const k in s.outposts) s.outposts[k].type = s.outposts[k].type || 'raider'; }
+function migrate(s) { s.debris = s.debris || {}; s.goals = s.goals || {}; s.cleared = s.cleared || {}; s.respawn = s.respawn || []; s.ach = s.ach || {}; for (const p of s.planets) { p.b = p.b || {}; p.bq = p.bq || []; p.sq = p.sq || []; p.fleet = p.fleet || {}; p.def = p.def || {}; } for (const k in s.outposts) s.outposts[k].type = s.outposts[k].type || 'raider'; }
 function apply(d) { st = d.st; ui.speed = d.speed || 100; ui.paused = !!d.paused; migrate(st); ui.sel = d.sel || 1; ui.seen = d.seen || 0; if (!E.planetById(st, ui.sel)) ui.sel = st.planets[0].id; const p = P(); ui.mapG = p.g; ui.mapS = p.s; }
 function fresh() { st = E.newGame(); E.advance(st, 1); ui.sel = 1; ui.seen = 0; ui.mapG = 1; ui.mapS = 25; ui.tab = 'over'; F.ships = {}; }
 
@@ -1417,6 +1512,26 @@ function mapTab() {
   <div class="tiles">${tiles}</div>${slot || '<p class="dim">Seleziona una posizione per vedere i dettagli e le azioni.</p>'}</div>`;
 }
 
+/* ---------- achievement ---------- */
+const TIER = { bronze: 'Bronzo', silver: 'Argento', gold: 'Oro', platinum: 'Platino' };
+function achTab() {
+  const A = E.achStatus(st), n = A.filter(a => a.done).length, R = E.ACH_RANKS;
+  const reached = R.filter(r => n >= r[2]), rank = reached.length ? reached[reached.length - 1] : null, next = R.find(r => n < r[2]);
+  let lo = 0; const segs = R.map(r => { const w = r[2] - lo, fill = Math.max(0, Math.min(1, (n - lo) / w)) * 100, html = `<div class="seg ${r[0]} ${n >= r[2] ? 'got' : ''}" style="flex:${w}"><div class="bar"><i style="width:${fill}%"></i></div><div class="sl"><span class="medal sm ${r[0]}">★</span> ${r[1]}<b>${r[2]}</b></div></div>`; lo = r[2]; return html; }).join('');
+  const per = ['bronze', 'silver', 'gold', 'platinum'].map(t => { const l = A.filter(a => a.tier === t); return `<span class="chip"><span class="medal sm ${t}">★</span> ${TIER[t]} ${l.filter(a => a.done).length}/${l.length}</span>`; }).join('');
+  const flt = [['all', 'Tutti'], ['bronze', 'Bronzo'], ['silver', 'Argento'], ['gold', 'Oro'], ['platinum', 'Platino'], ['done', 'Sbloccati'], ['todo', 'Da fare']];
+  const list = A.filter(a => ui.achF === 'all' || (ui.achF === 'done' ? a.done : ui.achF === 'todo' ? !a.done : a.tier === ui.achF));
+  return `<div class="panel"><h2>Achievement</h2>
+  <div class="arank">${rank ? `<span class="medal lg ${rank[0]}">★</span>` : '<span class="medal lg none">★</span>'}<div><div class="dim">Grado attuale</div><b class="rk">${rank ? rank[1] : 'Nessun grado'}</b><div class="dim">${n}/${A.length} sbloccati${next ? ` · ancora ${next[2] - n} per il grado ${next[1]}` : ' · massimo grado raggiunto'}</div></div></div>
+  <div class="abar" role="img" aria-label="${n} achievement su ${A.length}">${segs}</div>
+  <div class="row" style="margin:10px 0 4px">${per}</div></div>
+  <div class="row" style="margin:12px 0">${flt.map(([k, nm]) => `<button class="btn sm ${ui.achF === k ? 'on' : 'ghost'}" data-act="achf" data-f="${k}">${nm}</button>`).join('')}</div>
+  <div class="cards">${list.map(a => `<div class="card ach ${a.tier} ${a.done ? 'done' : 'todo'}"><div class="ch"><span class="medal ${a.tier}">${a.done ? '★' : '🔒'}</span><div><h3>${a.title}</h3><div class="lv">${TIER[a.tier]}${a.done ? ` · <em>sbloccato${a.t != null ? ' · giorno ' + (Math.floor(a.t / 86400) + 1) : ''}</em>` : ''}</div></div></div><p class="dsc">${a.desc}</p><div class="pb"><i style="width:${a.done ? 100 : a.cur / a.max * 100}%"></i></div><div class="dim" style="font-size:12px">${a.done ? 'Completato' : `${fmt(a.cur)} / ${fmt(a.max)}`}</div></div>`).join('') || '<p class="dim">Nessun achievement in questa categoria.</p>'}</div>`;
+}
+function checkAch(silent) {
+  const f = E.achCheck(st); if (!f.length || silent) return;
+  const A = E.achStatus(st); f.slice(0, 3).forEach(id => toast('Achievement sbloccato: ' + A.find(a => a.id === id).title)); if (f.length > 3) toast(`+${f.length - 3} altri achievement sbloccati`);
+}
 function riskOf(mine, power) { const r = power > 0 ? mine / power : 99; return r < 1.2 ? ['Pericolo', 'bad', 0] : r < 3 ? ['Attenzione', 'warn', 1] : ['Sicura', 'good', 2]; }
 function thrTab() {
   const rows = st.planets.filter(p => !p.moon).map(p => {
@@ -1456,7 +1571,7 @@ function empTab() {
 }
 
 /* ---------- render ---------- */
-const TAB_FN = { thr: thrTab, over: overTab, build: buildTab, res: resTab, yard: () => unitTab(E.YARD_IDS, 'CANTIERE SPAZIALE'), def: () => unitTab(E.DEF_IDS, 'DIFESE PLANETARIE'), fleet: fleetTab, map: mapTab, rep: repTab, emp: empTab };
+const TAB_FN = { ach: achTab, thr: thrTab, over: overTab, build: buildTab, res: resTab, yard: () => unitTab(E.YARD_IDS, 'CANTIERE SPAZIALE'), def: () => unitTab(E.DEF_IDS, 'DIFESE PLANETARIE'), fleet: fleetTab, map: mapTab, rep: repTab, emp: empTab };
 function renderMain() {
   const a = document.activeElement, id = a && a.id, ss = a && a.selectionStart;
   if (ui.tab === 'rep') ui.seen = st.reports.length ? st.reports[0].id : ui.seen;
@@ -1486,6 +1601,7 @@ const HELP = `<h2>COME SI GIOCA</h2>
 <p><b class="good">Lune.</b> Con la Tecnologia iperspaziale puoi costruire una luna accanto a un pianeta (5M metallo, 1,5M cristallo, 100K deuterio). Sulla luna: Base lunare (campi), Falange sensoriale (spia gli avamposti vicini), Portale iperspaziale (salto istantaneo tra lune). Le lune non producono e non subiscono raid.</p>
 <p><b class="good">Detriti e riciclaggio.</b> Le battaglie lasciano un campo di detriti: invia Riciclatrici (missione Riciclaggio) per raccoglierlo. I Satelliti solari producono energia ma restano vulnerabili. La Fabbrica di naniti dimezza i tempi di costruzione per livello.</p>
 <p><b class="good">Pirati diversi.</b> Razziatori (equilibrati), Predoni di deuterio (più deboli ma raid frequenti che rubano soprattutto carburante) e Fortezze (molto forti, bottino doppio e taglia tripla).</p>
+<p><b class="good">Achievement.</b> 50 traguardi in quattro categorie (bronzo, argento, oro, platino). La barra mostra il grado: Bronzo a 12 sbloccati, Argento a 25, Oro a 38, Platino a 50.</p>
 <p><b class="good">Scorciatoie.</b> 1-9 e 0 cambiano scheda, [ e ] cambiano colonia, P pausa, ? aiuto. La scheda Minacce mostra il rischio di ogni colonia. In Impero puoi accodare edifici e unità su tutte le colonie.</p>
 <p><b class="good">Tempo.</b> Il gioco scorre anche a pagina chiusa, ma a velocità ridotta (x10, massimo 7 giorni). Salva da solo ogni pochi secondi.</p>
 <div class="row" style="margin-top:12px"><button class="btn" data-act="close">CHIUDI</button></div>`;
@@ -1527,6 +1643,7 @@ function act(a, d, el) {
     case 'mgal': ui.mapG = +d.g; ui.mapP = 0; return renderMain();
     case 'msys': ui.mapS = +d.s; ui.mapP = 0; return renderMain();
     case 'mpos': ui.mapP = ui.mapP === +d.p ? 0 : +d.p; return renderMain();
+    case 'achf': ui.achF = d.f; return renderMain();
     case 'repf': ui.repF = d.f; return renderMain();
     case 'repall': { const ids = st.reports.filter(r => ui.repF === 'all' || r.kind === ui.repF).map(r => r.id), anyClosed = ids.some(i => !ui.open[i]); for (const i of ids) ui.open[i] = anyClosed; return renderMain(); }
     case 'repclear': st.reports = []; ui.open = {}; st.ver++; return renderAll();
@@ -1599,12 +1716,14 @@ function boot() {
   } else { fresh(); renderAll(); intro(); }
   last = Date.now();
 }
+let achAt = 0;
 function frame() {
   const now = Date.now(), dr = Math.min((now - last) / 1000, 3600); last = now;
   if (!ui.paused && dr > 0) E.advance(st, st.t + (dr > 5 ? dr * Math.min(ui.speed, 10) : dr * ui.speed));
   renderHud();
   if (st.ver !== lastVer) { renderAlerts(); renderSide(); renderTabs(); renderLog(); maybeMain(); lastVer = st.ver; }
   tickDyn();
+  if (now - achAt > 1000) { achAt = now; checkAch(); }
   if (now - saveAt > 8000) { saveAt = now; save(); }
 }
 document.addEventListener('pointerdown', () => { pressing = true; });

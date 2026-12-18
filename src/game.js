@@ -5,11 +5,11 @@ const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || d
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const KIND = { terra: 'Terrestre', ocean: 'Oceanico', desert: 'Desertico', lava: 'Vulcanico', ice: 'Ghiacciato', gas: 'Gassoso', moon: 'Luna' };
 const TYPES = { attack: 'Attacco', spy: 'Spionaggio', colonize: 'Colonizzazione', transport: 'Trasporto', deploy: 'Schieramento', recycle: 'Riciclaggio' };
-const TABS = [['over', 'Panoramica'], ['build', 'Edifici'], ['res', 'Ricerca'], ['yard', 'Cantiere'], ['def', 'Difese'], ['fleet', 'Flotte'], ['map', 'Mappa'], ['thr', 'Minacce'], ['rep', 'Rapporti'], ['emp', 'Impero']];
+const TABS = [['over', 'Panoramica'], ['build', 'Edifici'], ['res', 'Ricerca'], ['yard', 'Cantiere'], ['def', 'Difese'], ['fleet', 'Flotte'], ['map', 'Mappa'], ['thr', 'Minacce'], ['rep', 'Rapporti'], ['emp', 'Impero'], ['ach', 'Achievement']];
 const WAR = ['n_fl', 'n_fp', 'n_cr', 'n_bs', 'n_bc', 'n_bm', 'n_ds', 'n_dst'];
 
 let st, last = Date.now(), lastVer = -1, saveAt = 0, pending = false, pressing = false;
-const ui = { theme: 'dark', repF: 'all', mapP: 0, massLvl: 5, massQ: 10, massU: 'd_rl', tab: 'over', sel: 1, speed: 100, paused: false, mapG: 1, mapS: 25, open: {}, qty: {}, seen: 0, massSel: 'bm', welcomed: false };
+const ui = { achF: 'all', theme: 'dark', repF: 'all', mapP: 0, massLvl: 5, massQ: 10, massU: 'd_rl', tab: 'over', sel: 1, speed: 100, paused: false, mapG: 1, mapS: 25, open: {}, qty: {}, seen: 0, massSel: 'bm', welcomed: false };
 const F = { m: false, jt: 0, ships: {}, g: 1, s: 27, p: 5, type: 'attack', spd: 100, cargo: { m: 0, c: 0, d: 0 } };
 
 /* ---------- utilità ---------- */
@@ -31,7 +31,7 @@ const dist2 = (a, b) => E.dist(a, b);
 function snapshot() { return JSON.stringify({ v: 2, real: Date.now(), speed: ui.speed, paused: ui.paused, sel: ui.sel, seen: ui.seen, st }, (k, v) => k[0] === '_' ? undefined : v); }
 function save() { try { localStorage.setItem(SAVE, snapshot()); } catch (e) { } }
 function parseSave(raw) { const d = JSON.parse(raw); if (!d || !d.st || !Array.isArray(d.st.planets) || !d.st.outposts) throw new Error('Salvataggio non valido'); d.old = (d.v || 1) < 2; return d; }
-function migrate(s) { s.debris = s.debris || {}; s.goals = s.goals || {}; s.cleared = s.cleared || {}; s.respawn = s.respawn || []; for (const p of s.planets) { p.b = p.b || {}; p.bq = p.bq || []; p.sq = p.sq || []; p.fleet = p.fleet || {}; p.def = p.def || {}; } for (const k in s.outposts) s.outposts[k].type = s.outposts[k].type || 'raider'; }
+function migrate(s) { s.debris = s.debris || {}; s.goals = s.goals || {}; s.cleared = s.cleared || {}; s.respawn = s.respawn || []; s.ach = s.ach || {}; for (const p of s.planets) { p.b = p.b || {}; p.bq = p.bq || []; p.sq = p.sq || []; p.fleet = p.fleet || {}; p.def = p.def || {}; } for (const k in s.outposts) s.outposts[k].type = s.outposts[k].type || 'raider'; }
 function apply(d) { st = d.st; ui.speed = d.speed || 100; ui.paused = !!d.paused; migrate(st); ui.sel = d.sel || 1; ui.seen = d.seen || 0; if (!E.planetById(st, ui.sel)) ui.sel = st.planets[0].id; const p = P(); ui.mapG = p.g; ui.mapS = p.s; }
 function fresh() { st = E.newGame(); E.advance(st, 1); ui.sel = 1; ui.seen = 0; ui.mapG = 1; ui.mapS = 25; ui.tab = 'over'; F.ships = {}; }
 
@@ -300,6 +300,26 @@ function mapTab() {
   <div class="tiles">${tiles}</div>${slot || '<p class="dim">Seleziona una posizione per vedere i dettagli e le azioni.</p>'}</div>`;
 }
 
+/* ---------- achievement ---------- */
+const TIER = { bronze: 'Bronzo', silver: 'Argento', gold: 'Oro', platinum: 'Platino' };
+function achTab() {
+  const A = E.achStatus(st), n = A.filter(a => a.done).length, R = E.ACH_RANKS;
+  const reached = R.filter(r => n >= r[2]), rank = reached.length ? reached[reached.length - 1] : null, next = R.find(r => n < r[2]);
+  let lo = 0; const segs = R.map(r => { const w = r[2] - lo, fill = Math.max(0, Math.min(1, (n - lo) / w)) * 100, html = `<div class="seg ${r[0]} ${n >= r[2] ? 'got' : ''}" style="flex:${w}"><div class="bar"><i style="width:${fill}%"></i></div><div class="sl"><span class="medal sm ${r[0]}">★</span> ${r[1]}<b>${r[2]}</b></div></div>`; lo = r[2]; return html; }).join('');
+  const per = ['bronze', 'silver', 'gold', 'platinum'].map(t => { const l = A.filter(a => a.tier === t); return `<span class="chip"><span class="medal sm ${t}">★</span> ${TIER[t]} ${l.filter(a => a.done).length}/${l.length}</span>`; }).join('');
+  const flt = [['all', 'Tutti'], ['bronze', 'Bronzo'], ['silver', 'Argento'], ['gold', 'Oro'], ['platinum', 'Platino'], ['done', 'Sbloccati'], ['todo', 'Da fare']];
+  const list = A.filter(a => ui.achF === 'all' || (ui.achF === 'done' ? a.done : ui.achF === 'todo' ? !a.done : a.tier === ui.achF));
+  return `<div class="panel"><h2>Achievement</h2>
+  <div class="arank">${rank ? `<span class="medal lg ${rank[0]}">★</span>` : '<span class="medal lg none">★</span>'}<div><div class="dim">Grado attuale</div><b class="rk">${rank ? rank[1] : 'Nessun grado'}</b><div class="dim">${n}/${A.length} sbloccati${next ? ` · ancora ${next[2] - n} per il grado ${next[1]}` : ' · massimo grado raggiunto'}</div></div></div>
+  <div class="abar" role="img" aria-label="${n} achievement su ${A.length}">${segs}</div>
+  <div class="row" style="margin:10px 0 4px">${per}</div></div>
+  <div class="row" style="margin:12px 0">${flt.map(([k, nm]) => `<button class="btn sm ${ui.achF === k ? 'on' : 'ghost'}" data-act="achf" data-f="${k}">${nm}</button>`).join('')}</div>
+  <div class="cards">${list.map(a => `<div class="card ach ${a.tier} ${a.done ? 'done' : 'todo'}"><div class="ch"><span class="medal ${a.tier}">${a.done ? '★' : '🔒'}</span><div><h3>${a.title}</h3><div class="lv">${TIER[a.tier]}${a.done ? ` · <em>sbloccato${a.t != null ? ' · giorno ' + (Math.floor(a.t / 86400) + 1) : ''}</em>` : ''}</div></div></div><p class="dsc">${a.desc}</p><div class="pb"><i style="width:${a.done ? 100 : a.cur / a.max * 100}%"></i></div><div class="dim" style="font-size:12px">${a.done ? 'Completato' : `${fmt(a.cur)} / ${fmt(a.max)}`}</div></div>`).join('') || '<p class="dim">Nessun achievement in questa categoria.</p>'}</div>`;
+}
+function checkAch(silent) {
+  const f = E.achCheck(st); if (!f.length || silent) return;
+  const A = E.achStatus(st); f.slice(0, 3).forEach(id => toast('Achievement sbloccato: ' + A.find(a => a.id === id).title)); if (f.length > 3) toast(`+${f.length - 3} altri achievement sbloccati`);
+}
 function riskOf(mine, power) { const r = power > 0 ? mine / power : 99; return r < 1.2 ? ['Pericolo', 'bad', 0] : r < 3 ? ['Attenzione', 'warn', 1] : ['Sicura', 'good', 2]; }
 function thrTab() {
   const rows = st.planets.filter(p => !p.moon).map(p => {
@@ -339,7 +359,7 @@ function empTab() {
 }
 
 /* ---------- render ---------- */
-const TAB_FN = { thr: thrTab, over: overTab, build: buildTab, res: resTab, yard: () => unitTab(E.YARD_IDS, 'CANTIERE SPAZIALE'), def: () => unitTab(E.DEF_IDS, 'DIFESE PLANETARIE'), fleet: fleetTab, map: mapTab, rep: repTab, emp: empTab };
+const TAB_FN = { ach: achTab, thr: thrTab, over: overTab, build: buildTab, res: resTab, yard: () => unitTab(E.YARD_IDS, 'CANTIERE SPAZIALE'), def: () => unitTab(E.DEF_IDS, 'DIFESE PLANETARIE'), fleet: fleetTab, map: mapTab, rep: repTab, emp: empTab };
 function renderMain() {
   const a = document.activeElement, id = a && a.id, ss = a && a.selectionStart;
   if (ui.tab === 'rep') ui.seen = st.reports.length ? st.reports[0].id : ui.seen;
@@ -369,6 +389,7 @@ const HELP = `<h2>COME SI GIOCA</h2>
 <p><b class="good">Lune.</b> Con la Tecnologia iperspaziale puoi costruire una luna accanto a un pianeta (5M metallo, 1,5M cristallo, 100K deuterio). Sulla luna: Base lunare (campi), Falange sensoriale (spia gli avamposti vicini), Portale iperspaziale (salto istantaneo tra lune). Le lune non producono e non subiscono raid.</p>
 <p><b class="good">Detriti e riciclaggio.</b> Le battaglie lasciano un campo di detriti: invia Riciclatrici (missione Riciclaggio) per raccoglierlo. I Satelliti solari producono energia ma restano vulnerabili. La Fabbrica di naniti dimezza i tempi di costruzione per livello.</p>
 <p><b class="good">Pirati diversi.</b> Razziatori (equilibrati), Predoni di deuterio (più deboli ma raid frequenti che rubano soprattutto carburante) e Fortezze (molto forti, bottino doppio e taglia tripla).</p>
+<p><b class="good">Achievement.</b> 50 traguardi in quattro categorie (bronzo, argento, oro, platino). La barra mostra il grado: Bronzo a 12 sbloccati, Argento a 25, Oro a 38, Platino a 50.</p>
 <p><b class="good">Scorciatoie.</b> 1-9 e 0 cambiano scheda, [ e ] cambiano colonia, P pausa, ? aiuto. La scheda Minacce mostra il rischio di ogni colonia. In Impero puoi accodare edifici e unità su tutte le colonie.</p>
 <p><b class="good">Tempo.</b> Il gioco scorre anche a pagina chiusa, ma a velocità ridotta (x10, massimo 7 giorni). Salva da solo ogni pochi secondi.</p>
 <div class="row" style="margin-top:12px"><button class="btn" data-act="close">CHIUDI</button></div>`;
@@ -410,6 +431,7 @@ function act(a, d, el) {
     case 'mgal': ui.mapG = +d.g; ui.mapP = 0; return renderMain();
     case 'msys': ui.mapS = +d.s; ui.mapP = 0; return renderMain();
     case 'mpos': ui.mapP = ui.mapP === +d.p ? 0 : +d.p; return renderMain();
+    case 'achf': ui.achF = d.f; return renderMain();
     case 'repf': ui.repF = d.f; return renderMain();
     case 'repall': { const ids = st.reports.filter(r => ui.repF === 'all' || r.kind === ui.repF).map(r => r.id), anyClosed = ids.some(i => !ui.open[i]); for (const i of ids) ui.open[i] = anyClosed; return renderMain(); }
     case 'repclear': st.reports = []; ui.open = {}; st.ver++; return renderAll();
@@ -482,12 +504,14 @@ function boot() {
   } else { fresh(); renderAll(); intro(); }
   last = Date.now();
 }
+let achAt = 0;
 function frame() {
   const now = Date.now(), dr = Math.min((now - last) / 1000, 3600); last = now;
   if (!ui.paused && dr > 0) E.advance(st, st.t + (dr > 5 ? dr * Math.min(ui.speed, 10) : dr * ui.speed));
   renderHud();
   if (st.ver !== lastVer) { renderAlerts(); renderSide(); renderTabs(); renderLog(); maybeMain(); lastVer = st.ver; }
   tickDyn();
+  if (now - achAt > 1000) { achAt = now; checkAch(); }
   if (now - saveAt > 8000) { saveAt = now; save(); }
 }
 document.addEventListener('pointerdown', () => { pressing = true; });

@@ -296,6 +296,7 @@ function completeBuild(st, pl) {
   else { pl.b[b.id] = b.lvl; log(st, `${pl.name}: ${nameOf(b.id)} livello ${b.lvl} completato.`, 'ok'); }
   startBuild(st, pl);
 }
+const bump = (st, k, n) => { st.stats[k] = (st.stats[k] || 0) + (n == null ? 1 : n); };
 function createMoon(st, pl) {
   const mo = { id: st.nid++, name: 'Luna di ' + pl.name, moon: true, parent: pl.id, g: pl.g, s: pl.s, p: pl.p, temp: pl.temp, fields: 0, kind: 'moon', v: pl.v, res: { m: 0, c: 0, d: 0 }, b: {}, bq: [], fleet: {}, def: {}, sq: [], jgReady: 0 };
   st.planets.push(mo); return mo;
@@ -403,7 +404,7 @@ function cancelUnit(st, pid, idx) {
 }
 function unitDone(st, pl) {
   const s = pl.sq[0], u = UNITS[s.id]; st.ver++;
-  addTo(u.kind === 'def' ? pl.def : pl.fleet, s.id, 1);
+  addTo(u.kind === 'def' ? pl.def : pl.fleet, s.id, 1); bump(st, 'built');
   s.done++; s.us += s.ut;
   if (s.done >= s.n) { pl.sq.shift(); st.ver++; log(st, `${pl.name}: completati ${s.n} × ${u.n}.`, 'ok'); startUnit(st, pl); }
 }
@@ -521,7 +522,7 @@ function handleMission(st, m) {
   if (m.type === 'transport' || m.type === 'deploy') {
     const tp = planetAt(st, to.g, to.s, to.p, !!to.m);
     if (!tp) { log(st, 'Destinazione non raggiungibile: la flotta rientra.', 'warn'); return startBack(st, m); }
-    for (const k of RES) tp.res[k] += m.cargo[k] || 0;
+    for (const k of RES) tp.res[k] += m.cargo[k] || 0; bump(st, m.type === 'transport' ? 'transports' : 'deploys');
     if (m.type === 'deploy') { for (const id in m.fleet) addTo(tp.fleet, id, m.fleet[id]); dropMission(st, m); log(st, `Flotta schierata su ${tp.name}.`, 'ok'); return; }
     m.cargo = { m: 0, c: 0, d: 0 }; log(st, `Carico consegnato a ${tp.name}.`, 'ok'); return startBack(st, m);
   }
@@ -538,7 +539,7 @@ function handleMission(st, m) {
     const got = { m: 0, c: 0, d: 0 }; let left = cap;
     got.m = Math.min(Math.floor(d.m), left); left -= got.m; got.c = Math.min(Math.floor(d.c), left);
     d.m -= got.m; d.c -= got.c; if (d.m + d.c < 1) delete st.debris[k];
-    m.cargo = got; log(st, `Riciclati ${got.m} metallo e ${got.c} cristallo in ${k}.`, 'ok'); return startBack(st, m);
+    bump(st, 'recycled', got.m + got.c); m.cargo = got; log(st, `Riciclati ${got.m} metallo e ${got.c} cristallo in ${k}.`, 'ok'); return startBack(st, m);
   }
   const o = st.outposts[key(to.g, to.s, to.p)];
   if (!o) { log(st, 'Nessun avamposto in ' + to.g + ':' + to.s + ':' + to.p + ': la flotta rientra.', 'warn'); return startBack(st, m); }
@@ -569,7 +570,7 @@ function phalanxScan(st, pid, okey) {
   for (const x of raids) { const t = planetById(st, x.target); lines.push(`Verso ${t ? t.name : '?'}: arrivo tra ${Math.max(0, Math.round(x.tArr - st.t))} s.`); }
   st.intel[o.key] = it;
   addReport(st, { kind: 'spy', ok: 'neutral', title: `Falange ${o.key}`, lines, intel: it });
-  return { ok: true };
+  bump(st, 'scans'); return { ok: true };
 }
 const jgCooldown = pl => 3600 * Math.pow(0.9, Math.max(0, (pl.b.jg || 1) - 1));
 function jumpFleet(st, fromId, toId, fleet) {
@@ -582,11 +583,11 @@ function jumpFleet(st, fromId, toId, fleet) {
   if (!Object.keys(moved).length) return { ok: false, err: 'Seleziona almeno una nave' };
   for (const id in moved) { addTo(a.fleet, id, -moved[id]); addTo(b.fleet, id, moved[id]); }
   a.jgReady = b.jgReady = st.t + Math.max(jgCooldown(a), jgCooldown(b));
-  log(st, `Salto: flotta spostata da ${a.name} a ${b.name}.`, 'ok'); st.ver++; return { ok: true };
+  bump(st, 'jumps'); log(st, `Salto: flotta spostata da ${a.name} a ${b.name}.`, 'ok'); st.ver++; return { ok: true };
 }
 function doSpy(st, m, o) {
   const mySpy = st.tech.tsp || 0, pSpy = Math.floor(o.level / 2), dd = mySpy - pSpy, probes = m.fleet.n_sp || 0;
-  const s = probes - 1 + Math.sign(dd) * dd * dd;
+  const s = probes - 1 + Math.sign(dd) * dd * dd; bump(st, 'spies');
   const it = { t: st.t, level: o.level, key: o.key };
   const lines = [`Avamposto pirata livello ${o.level} in ${o.g}:${o.s}:${o.p}.`];
   it.loot = { m: Math.floor(o.loot.m), c: Math.floor(o.loot.c), d: Math.floor(o.loot.d) };
@@ -622,7 +623,7 @@ function doAttack(st, m, o, pl) {
     let capLeft = capacity(m.fleet); const got = { m: 0, c: 0, d: 0 };
     for (const k of RES) { const t = Math.min(Math.floor(o.loot[k]), capLeft); got[k] = t; capLeft -= t; }
     m.cargo = got; const bt = (OTYPE[o.type] || OTYPE.raider).bounty; m.bounty = { m: 5000 * o.level * bt, c: 3000 * o.level * bt, d: 1000 * o.level * bt };
-    delete st.outposts[o.key]; delete st.intel[o.key]; st.cleared[o.key] = 1; st.stats.kills++;
+    delete st.outposts[o.key]; delete st.intel[o.key]; st.cleared[o.key] = 1; st.stats.kills++; if (o.type === 'fortress') bump(st, 'fortKills');
     st.respawn.push(st.t + (48 + rnd(st) * 72) * H); st.respawn.sort((x, y) => x - y);
     lines.push('AVAMPOSTO ERADICATO! Il pianeta è di nuovo libero.');
     lines.push(`Bottino: ${got.m} metallo, ${got.c} cristallo, ${got.d} deuterio, più taglia di ${m.bounty.m}/${m.bounty.c}/${m.bounty.d} alla consegna.`);
@@ -708,6 +709,79 @@ function spawnOutpost(st) {
   }
 }
 
+
+/* ------------------------------ achievement ------------------------------ */
+const sx = (st, k) => st.stats[k] || 0, maxB = (st, id) => Math.max(0, ...st.planets.map(p => p.b[id] || 0)), T = (st, id) => st.tech[id] || 0;
+const shipsOf = (st, ids) => st.planets.reduce((a, p) => a + ids.reduce((b, i) => b + (p.fleet[i] || 0), 0), 0);
+const defOf = (st, id) => st.planets.reduce((a, p) => a + (p.def[id] || 0), 0);
+const dayOf = st => st.t / 86400;
+const ACH = [
+  /* bronzo */
+  ['a01', 'bronze', 'Si comincia', 'Costruisci una Miniera di metallo.', st => maxB(st, 'bm'), 1],
+  ['a02', 'bronze', 'Luce solare', 'Porta la Centrale solare a livello 3.', st => maxB(st, 'bs'), 3],
+  ['a03', 'bronze', 'Scienziato', 'Costruisci un Laboratorio di ricerca.', st => maxB(st, 'bl'), 1],
+  ['a04', 'bronze', 'Cantiere aperto', 'Costruisci un Cantiere spaziale.', st => maxB(st, 'by'), 1],
+  ['a05', 'bronze', 'Prime unità', 'Costruisci 10 navi o difese.', st => sx(st, 'built'), 10],
+  ['a06', 'bronze', 'Linea di difesa', 'Possiedi 10 Lanciamissili.', st => defOf(st, 'd_rl'), 10],
+  ['a07', 'bronze', 'Occhi aperti', 'Spia un avamposto pirata.', st => sx(st, 'spies'), 1],
+  ['a08', 'bronze', 'Primo sangue', 'Eradica un avamposto pirata.', st => sx(st, 'kills'), 1],
+  ['a09', 'bronze', 'Pioniere', 'Fonda la seconda colonia.', st => colonyCount(st), 2],
+  ['a10', 'bronze', 'Respinti', 'Respingi un raid pirata.', st => sx(st, 'raidsRepelled'), 1],
+  ['a11', 'bronze', 'Corriere', 'Consegna un carico a una tua colonia.', st => sx(st, 'transports'), 1],
+  ['a12', 'bronze', 'Investitore', 'Spendi 10.000 risorse in costruzioni e ricerche.', st => st.spent, 10000],
+  ['a13', 'bronze', 'Curioso', 'Ricerca 5 tecnologie diverse.', st => Object.keys(TECH).filter(k => T(st, k) >= 1).length, 5],
+  ['a14', 'bronze', 'Scorte al sicuro', 'Magazzino metallo a livello 3.', st => maxB(st, 'sm'), 3],
+  ['a15', 'bronze', 'Pieno di deuterio', 'Sintetizzatore di deuterio a livello 5.', st => maxB(st, 'bd'), 5],
+  ['a16', 'bronze', 'Primi punti', 'Raggiungi 10 punti.', st => score(st), 10],
+  ['a17', 'bronze', 'Una settimana', 'Sopravvivi 7 giorni di gioco.', st => dayOf(st), 7],
+  ['a18', 'bronze', 'Spazzino', 'Raccogli detriti con le Riciclatrici.', st => sx(st, 'recycled'), 1],
+  ['a19', 'bronze', 'Esploratore', 'Compi 3 missioni di spionaggio.', st => sx(st, 'spies'), 3],
+  ['a20', 'bronze', 'Robotica', 'Fabbrica di robot a livello 5.', st => maxB(st, 'br'), 5],
+  /* argento */
+  ['a21', 'silver', 'Magnate dei metalli', 'Miniera di metallo a livello 15.', st => maxB(st, 'bm'), 15],
+  ['a22', 'silver', 'Fusione', 'Costruisci un Reattore a fusione.', st => maxB(st, 'bf'), 1],
+  ['a23', 'silver', 'Piccolo impero', 'Possiedi 5 colonie.', st => colonyCount(st), 5],
+  ['a24', 'silver', 'Cacciatore', 'Eradica 5 avamposti pirata.', st => sx(st, 'kills'), 5],
+  ['a25', 'silver', 'Armi pronte', 'Tecnologia delle armi a livello 5.', st => T(st, 'twe'), 5],
+  ['a26', 'silver', 'Scudi alzati', 'Tecnologia degli scudi a livello 5.', st => T(st, 'tsh'), 5],
+  ['a27', 'silver', 'Corazza rinforzata', 'Tecnologia della corazza a livello 5.', st => T(st, 'tar'), 5],
+  ['a28', 'silver', 'Spinta a impulso', 'Propulsore a impulso a livello 5.', st => T(st, 'tim'), 5],
+  ['a29', 'silver', 'Arsenale', 'Costruisci 200 navi o difese.', st => sx(st, 'built'), 200],
+  ['a30', 'silver', 'Naniti', 'Costruisci una Fabbrica di naniti.', st => maxB(st, 'bn'), 1],
+  ['a31', 'silver', 'Luna nostra', 'Costruisci una luna.', st => st.planets.filter(p => p.moon).length, 1],
+  ['a32', 'silver', 'Riciclatore', 'Raccogli 100.000 unità di detriti.', st => sx(st, 'recycled'), 100000],
+  ['a33', 'silver', 'Sentinella', 'Respingi 10 raid pirata.', st => sx(st, 'raidsRepelled'), 10],
+  ['a34', 'silver', 'Spia esperta', 'Tecnologia di spionaggio a livello 8.', st => T(st, 'tsp'), 8],
+  ['a35', 'silver', 'Capitalista', 'Spendi 1.000.000 di risorse.', st => st.spent, 1e6],
+  /* oro */
+  ['a36', 'gold', 'Imperatore', 'Possiedi 10 colonie.', st => colonyCount(st), 10],
+  ['a37', 'gold', 'Cacciatore di taglie', 'Eradica 15 avamposti pirata.', st => sx(st, 'kills'), 15],
+  ['a38', 'gold', 'Abbattifortezze', 'Eradica una Fortezza pirata.', st => sx(st, 'fortKills'), 1],
+  ['a39', 'gold', 'Radar lunare', 'Esegui 10 scansioni con la Falange.', st => sx(st, 'scans'), 10],
+  ['a40', 'gold', 'Salto quantico', 'Esegui 5 salti con il Portale iperspaziale.', st => sx(st, 'jumps'), 5],
+  ['a41', 'gold', 'Flotta pesante', 'Possiedi 10 Incrociatori da battaglia o Corazzate.', st => shipsOf(st, ['n_bc', 'n_ds']), 10],
+  ['a42', 'gold', 'Plasma', 'Tecnologia al plasma a livello 8.', st => T(st, 'tpl'), 8],
+  ['a43', 'gold', 'Astrofisico', 'Astrofisica a livello 8.', st => T(st, 'tas'), 8],
+  ['a44', 'gold', 'Rete di laboratori', 'Rete di ricerca intergalattica a livello 4.', st => T(st, 'tri'), 4],
+  ['a45', 'gold', 'Muro d\'acciaio', 'Respingi 25 raid pirata.', st => sx(st, 'raidsRepelled'), 25],
+  /* platino */
+  ['a46', 'platinum', 'Morte Nera', 'Possiedi una Morte Nera.', st => shipsOf(st, ['n_dst']), 1],
+  ['a47', 'platinum', 'Grande impero', 'Possiedi 20 colonie.', st => colonyCount(st), 20],
+  ['a48', 'platinum', 'Frontiera pulita', 'Eradica 40 avamposti pirata.', st => sx(st, 'kills'), 40],
+  ['a49', 'platinum', 'Magnate galattico', 'Spendi 100.000.000 di risorse.', st => st.spent, 1e8],
+  ['a50', 'platinum', 'Leggenda', 'Ottieni tutti gli altri 49 achievement.', st => Object.keys(st.ach || {}).filter(k => k !== 'a50').length, 49],
+];
+const ACH_RANKS = [['bronze', 'Bronzo', 12], ['silver', 'Argento', 25], ['gold', 'Oro', 38], ['platinum', 'Platino', 50]];
+function achStatus(st) {
+  st.ach = st.ach || {};
+  return ACH.map(a => { const cur = Math.max(0, Math.min(a[5], Math.floor(a[4](st) + 1e-9))); return { id: a[0], tier: a[1], title: a[2], desc: a[3], cur, max: a[5], done: st.ach[a[0]] != null || cur >= a[5], t: st.ach[a[0]] }; });
+}
+function achCheck(st) {
+  st.ach = st.ach || {}; const fresh = [];
+  for (const a of ACH) { if (st.ach[a[0]] != null) continue; if (a[4](st) >= a[5] - 1e-9) { st.ach[a[0]] = st.t; fresh.push(a[0]); } }
+  if (fresh.length) st.ver++; return fresh;
+}
+
 /* ------------------------------ simulazione ------------------------------ */
 function process(st) {
   const t = st.t + 1e-6; let again = true, loops = 0;
@@ -769,7 +843,7 @@ function empireTotals(st) {
 
 const api = {
   H, NG, NS, NP, RES, RN, BLD, TECH, SHIP, DEF, UNITS, SHIP_IDS, DEF_IDS, nameOf, newGame, advance, worldAt, tileState, dist, key,
-  planetById, planetAt, moonOf, colonyCount, fieldsOf, satEnergy, labPower, SAT, SAT_IDS, YARD_IDS, MOON, MOON_B, MOON_ONLY, DRIVE_BONUS, PHALANX_COST, buildAllowed, moonInfo, buildMoon, phalanxScan, phalanxRange, jumpFleet, jgCooldown, rates, energyInfo, solarNeeded, energyUse, energyGen, fusionDeut, capOf, empireFactor, labLevel, buildInfo, enqueueBuild, cancelBuild, massBuild, massBuildTo, massUnit, OTYPE, baseOf, researchInfo, enqueueResearch, cancelResearch,
+  planetById, planetAt, moonOf, colonyCount, fieldsOf, satEnergy, labPower, SAT, SAT_IDS, YARD_IDS, MOON, MOON_B, MOON_ONLY, DRIVE_BONUS, PHALANX_COST, buildAllowed, moonInfo, buildMoon, phalanxScan, phalanxRange, jumpFleet, jgCooldown, rates, energyInfo, solarNeeded, energyUse, energyGen, fusionDeut, capOf, empireFactor, labLevel, buildInfo, enqueueBuild, cancelBuild, ACH, ACH_RANKS, achStatus, achCheck, massBuild, massBuildTo, massUnit, OTYPE, baseOf, researchInfo, enqueueResearch, cancelResearch,
   unitInfo, unitCost, maxAffordable, enqueueUnit, cancelUnit, flightInfo, sendFleet, recall, maxSlots, usedSlots, shipSpeed, capacity,
   pirateBase, pirateCap, reachOf, threats, empireTotals, score, reqList, battle, canPay, valueOf,
 };

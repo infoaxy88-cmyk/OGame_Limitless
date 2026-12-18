@@ -107,5 +107,23 @@ st.tech.tpl = 0; E.advance(st, st.t + 1); const m0 = E.rates(st, h).ph.m; st.tec
   sm.planets.forEach(p => { p.b.br = 3; p.b.by = 3; }); ok(E.massUnit(sm, 'd_rl', 5) === 2, 'Costruisci unità su tutte le colonie');
 }
 
+/* ---- achievement ---- */
+{
+  const tiers = t => E.ACH.filter(a => a[1] === t).length;
+  ok(E.ACH.length === 50 && tiers('bronze') === 20 && tiers('silver') === 15 && tiers('gold') === 10 && tiers('platinum') === 5, '50 achievement: 20 bronzo, 15 argento, 10 oro, 5 platino');
+  ok(new Set(E.ACH.map(a => a[0])).size === 50, 'ID degli achievement univoci');
+  ok(E.ACH_RANKS.map(r => r[2]).join() === '12,25,38,50', 'Soglie dei gradi 12/25/38/50');
+  const sa = E.newGame(11); ok(E.achCheck(sa).length === 0, 'Nessun achievement a inizio partita');
+  sa.planets[0].b.bm = 1; sa.stats.kills = 1; const f = E.achCheck(sa);
+  ok(f.includes('a01') && f.includes('a08') && !f.includes('a24'), 'Sblocco di Si comincia e Primo sangue');
+  ok(E.achCheck(sa).length === 0, 'Un achievement si sblocca una sola volta');
+  sa.planets[0].b.bm = 0; ok(E.achStatus(sa).find(x => x.id === 'a01').done, 'Un achievement sbloccato resta tale');
+  const sb = E.newGame(12); sb.stats = { built: 999, kills: 99, raidsRepelled: 99, spies: 9, transports: 1, recycled: 1e6, scans: 99, jumps: 99, fortKills: 9 }; sb.spent = 1e9; sb.tech = {}; for (const k in E.TECH) sb.tech[k] = 20;
+  for (let i = 0; i < 25; i++) sb.planets.push(Object.assign({}, sb.planets[0], { id: 100 + i, b: Object.assign({}, sb.planets[0].b), fleet: {}, def: {} }));
+  const pm = Object.assign({}, sb.planets[0], { id: 200, moon: true, b: {}, fleet: {}, def: {} }); sb.planets.push(pm);
+  for (const k in E.BLD) sb.planets[0].b[k] = 30; sb.planets[0].fleet = { n_dst: 1, n_bc: 10 }; sb.planets[0].def = { d_rl: 10 }; sb.t = 20 * 86400;
+  E.achCheck(sb); E.achCheck(sb); ok(Object.keys(sb.ach).length === 50, 'Con una partita al massimo si sbloccano tutti i 50 (inclusa Leggenda)');
+}
+
 console.log(fail ? `\n${fail} CONTROLLI FALLITI` : '\nTutti i controlli superati');
 process.exit(fail ? 1 : 0);

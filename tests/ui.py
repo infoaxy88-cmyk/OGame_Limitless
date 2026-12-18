@@ -20,11 +20,15 @@ with sync_playwright() as p:
     ok(pg.evaluate("__game.st().missions.some(m=>m.type==='recycle')"), 'Missione di riciclaggio lanciata dall\'interfaccia')
     for k, t in [('7', 'map'), ('8', 'thr'), ('9', 'rep'), ('0', 'emp'), ('1', 'over')]:
         pg.keyboard.press(k); ok(pg.evaluate("__game.ui.tab") == t, f'Scorciatoia {k} apre {t}')
+    pg.evaluate("__game.st().planets[0].b.bm=1;__game.st().stats.kills=1"); pg.wait_for_timeout(1300); pg.evaluate("__game.act('tab',{id:'ach'})")
+    ok(pg.evaluate("document.querySelectorAll('.card.ach').length") == 50 and pg.evaluate("document.querySelectorAll('.card.ach.done').length") >= 2, 'Scheda Achievement: 50 carte e sblocchi in tempo reale')
+    ok(pg.evaluate("document.querySelectorAll('.abar .seg').length") == 4, 'Barra di completamento con 4 gradi')
+    pg.evaluate("__game.act('tab',{id:'over'})")
     pg.click('[data-act=theme]'); ok(pg.evaluate("document.documentElement.dataset.theme") == 'light', 'Tema chiaro')
     pg.click('[data-act=menu]'); pg.click('[data-act=slotsave][data-i="1"]'); ok(pg.evaluate("!!localStorage.getItem('frontiera-stellare-v1-s1')"), 'Slot di salvataggio')
     pg.click('[data-act=close]')
     pg.set_viewport_size({'width': 400, 'height': 800})
-    for t in ['over', 'build', 'res', 'yard', 'def', 'fleet', 'map', 'thr', 'rep', 'emp']:
+    for t in ['over', 'build', 'res', 'yard', 'def', 'fleet', 'map', 'thr', 'rep', 'emp', 'ach']:
         pg.evaluate(f"__game.act('tab',{{id:'{t}'}})"); ok(pg.evaluate("document.documentElement.scrollWidth") <= 400, f'Nessuno scorrimento orizzontale a 400px: {t}')
     ok(not errs, 'Nessun errore JavaScript ' + str(errs)); b.close()
 sys.exit(1 if fail else 0)
