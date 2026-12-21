@@ -158,6 +158,12 @@ function moonOverTab(pl) {
   <h3 style="margin:8px 0 6px;color:var(--yel)">Scorte</h3><div class="prod">${rs}</div><p class="dim">Le lune non producono risorse: porta qui i trasporti.</p></div>
   <div class="stack"><div class="panel"><h2>In costruzione</h2>${queuesHTML(pl)}</div><div class="panel"><h2>Flotta e difese qui</h2><p>${shipList(pl.fleet)}</p><p>${shipList(pl.def)}</p></div></div></div>${ph}${jg}`;
 }
+function sysDefPanel(pl) {
+  const i = E.systemInfo(st, pl.g, pl.s);
+  if (!i.unlocked && i.own < 2) return '';
+  const st1 = i.active ? '<b class="good">ATTIVA · +100% a attacco, scudi e struttura di navi e difese</b>' : i.unlocked ? `<b class="warn">Non attiva</b> · servono tutti i pianeti del sistema (${i.own}/${i.total}; elimina o colonizza le posizioni restanti)` : `<span class="dim">Ricerca "Difesa di sistema" non completata · pianeti tuoi nel sistema ${i.own}/${i.total}</span>`;
+  return `<div class="panel"><h2>Difesa di sistema ${pl.g}:${pl.s}</h2><div class="bar ${i.active ? 'full' : ''}"><i style="width:${i.total ? i.own / i.total * 100 : 0}%"></i></div><p>${st1}</p></div>`;
+}
 function overTab() {
   const pl = P(); if (pl.moon) return moonOverTab(pl);
   const r = pl._r || E.rates(st, pl), used = Object.values(pl.b).reduce((a, b) => a + b, 0), ef = E.empireFactor(st), hn = hint();
@@ -167,6 +173,7 @@ function overTab() {
   <div class="cols"><div class="panel"><h2>Pianeta</h2><div class="planet-head">${plimg(pl.kind, pl.v, 96)}<div><input class="name" type="text" id="pname" data-in="rename" value="${esc(pl.name)}" maxlength="22" aria-label="Nome del pianeta"><p class="dim" style="margin:6px 0 2px">[${pl.g}:${pl.s}:${pl.p}] · ${KIND[pl.kind]} · ${pl.temp}°C</p><p style="margin:2px 0">Campi ${used}/${E.fieldsOf(pl)}</p></div></div>
   <h3 style="margin:8px 0 6px;color:var(--yel)">Produzione</h3><div class="prod">${row('m', 'Metallo')}${row('c', 'Cristallo')}${row('d', 'Deuterio')}</div>
   ${ef < 1 ? `<p class="warn">Gestione impero: produzione e ricerca al ${Math.round(ef * 100)}%.</p>` : ''}</div>${energyPanel(pl, r)}</div>
+  ${sysDefPanel(pl)}
   ${moonPanel(pl)}
   <div class="cols"><div class="panel"><h2>Pirati nel raggio (${th.length})</h2>${th.length ? th.map(o => threatRow(o, pl)).join('') : '<p class="dim">Nessun avamposto pirata minaccia questo pianeta.</p>'}</div>
   <div class="stack"><div class="panel"><h2>In costruzione</h2>${queuesHTML(pl)}</div><div class="panel"><h2>Flotta e difese qui</h2><p>${shipList(pl.fleet)}</p><p>${shipList(pl.def)}</p></div></div></div>`;
@@ -296,7 +303,7 @@ function mapTab() {
     if (p === ui.mapP) slot = `<div class="slot"><span class="no">${p}</span><span class="ic">${ic}</span><span class="tx">${tx}</span><span class="ac">${ac}</span></div>`;
   }
   return `<div class="panel"><h2>Mappa stellare</h2><div class="row">${[1, 2, 3].map(i => `<button class="btn sm ${i === g ? 'on' : 'ghost'}" data-act="mgal" data-g="${i}">Galassia ${i}</button>`).join('')}<span class="dim" style="margin-left:auto"><i class="dot" style="background:var(--grn)"></i> tue &nbsp;<i class="dot" style="background:var(--red)"></i> pirati &nbsp;<i class="dot" style="background:var(--yel)"></i> entrambi</span></div>
-  <div class="map-strip">${strip}</div><div class="row" style="margin-bottom:8px"><button class="btn sm ghost" data-act="msys" data-s="${Math.max(1, s - 1)}">◀</button><h2 style="margin:0;background:none;padding:0;color:var(--yel)">Sistema ${g}:${s}</h2><button class="btn sm ghost" data-act="msys" data-s="${Math.min(E.NS, s + 1)}">▶</button></div>
+  <div class="map-strip">${strip}</div><div class="row" style="margin-bottom:8px"><button class="btn sm ghost" data-act="msys" data-s="${Math.max(1, s - 1)}">◀</button><h2 style="margin:0;background:none;padding:0;color:var(--yel)">Sistema ${g}:${s}${E.systemInfo(st, g, s).active ? ' <span class="good" title="Difesa di sistema attiva: +100% a navi e difese">★ DIFESA</span>' : ''}</h2><button class="btn sm ghost" data-act="msys" data-s="${Math.min(E.NS, s + 1)}">▶</button></div>
   <div class="tiles">${tiles}</div>${slot || '<p class="dim">Seleziona una posizione per vedere i dettagli e le azioni.</p>'}</div>`;
 }
 
@@ -328,7 +335,7 @@ function riskOf(mine, power) { const r = power > 0 ? mine / power : 99; return r
 function thrTab() {
   const rows = st.planets.filter(p => !p.moon).map(p => {
     const th = E.threats(st, p), inc = st.missions.filter(m => m.side === 'e' && m.phase === 'out' && m.target === p.id).sort((a, b) => a.tArr - b.tArr);
-    const mine = E.valueOf(p.fleet) + E.valueOf(p.def);
+    const mine = (E.valueOf(p.fleet) + E.valueOf(p.def)) * E.defenseMul(st, p);
     const power = inc.length ? inc.reduce((a, m) => a + E.valueOf(m.fleet), 0) : th.reduce((a, o) => Math.max(a, E.valueOf(E.baseOf(o).fleet) * 0.9), 0);
     const rk = riskOf(mine, power);
     return { p, th, inc, mine, power, rk, est: !inc.length };
@@ -392,6 +399,7 @@ const HELP = `<h2>COME SI GIOCA</h2>
 <p><b class="bad">Pirati.</b> Sui pianeti non colonizzati ci sono avamposti pirata (rossi sulla mappa). Periodicamente lanciano raid contro le tue colonie nel loro raggio, con avviso in alto. Difenditi con difese e flotta. Per eliminarli spia l'avamposto, simula lo scontro e attaccalo: l'avamposto sparisce, ricevi bottino e taglia, e il pianeta torna libero. Col tempo ne compaiono altri, più forti quanto più cresci.</p>
 <p><b class="good">Lune.</b> Con la Tecnologia iperspaziale puoi costruire una luna accanto a un pianeta (5M metallo, 1,5M cristallo, 100K deuterio). Sulla luna: Base lunare (campi), Falange sensoriale (spia gli avamposti vicini), Portale iperspaziale (salto istantaneo tra lune). Le lune non producono e non subiscono raid.</p>
 <p><b class="good">Detriti e riciclaggio.</b> Le battaglie lasciano un campo di detriti: invia Riciclatrici (missione Riciclaggio) per raccoglierlo. I Satelliti solari producono energia ma restano vulnerabili. La Fabbrica di naniti dimezza i tempi di costruzione per livello.</p>
+<p><b class="good">Difesa di sistema.</b> Ricerca costosa (1,5M metallo, 3M cristallo, 1,5M deuterio, livello unico). Quando in un sistema ogni pianeta è tuo, navi e difese che difendono lì hanno +100% ad attacco, scudi e struttura. Una posizione libera o un avamposto pirata annulla il bonus.</p>
 <p><b class="good">Pirati diversi.</b> Razziatori (equilibrati), Predoni di deuterio (più deboli ma raid frequenti che rubano soprattutto carburante) e Fortezze (molto forti, bottino doppio e taglia tripla).</p>
 <p><b class="good">Achievement.</b> 50 traguardi in quattro categorie (bronzo, argento, oro, platino). Ogni achievement dà un premio in risorse da riscuotere sulla colonia selezionata. La barra mostra il grado: Bronzo a 12 sbloccati, Argento a 25, Oro a 38, Platino a 50.</p>
 <p><b class="good">Scorciatoie.</b> 1-9 e 0 cambiano scheda, [ e ] cambiano colonia, P pausa, ? aiuto. La scheda Minacce mostra il rischio di ogni colonia. In Impero puoi accodare edifici e unità su tutte le colonie.</p>

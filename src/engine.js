@@ -37,6 +37,7 @@ const TECH = {
   tio: { n: 'Tecnologia ionica', b: [1000, 300, 100], f: 2, d: 'Sblocca cannone ionico e bombardiere.', req: { bl: 4, ten: 4, tla: 5 } },
   thy: { n: 'Tecnologia iperspaziale', b: [0, 4000, 2000], f: 2, d: 'Sblocca le lune, il portale iperspaziale e le navi più avanzate.', req: { bl: 7, ten: 5, tsh: 5 } },
   tpl: { n: 'Tecnologia al plasma', b: [2000, 4000, 1000], f: 2, d: 'Sblocca il lanciaplasma. Per livello: +1% metallo, +0,66% cristallo, +0,33% deuterio.', req: { bl: 5, ten: 8, tla: 10, tio: 5 } },
+  tds: { n: 'Difesa di sistema', b: [1500000, 3000000, 1500000], f: 2, max: 1, d: '+100% ad attacco, scudi e struttura di navi e difese in un sistema in cui tutti i pianeti sono tuoi.', req: { bl: 10, tas: 6, tsh: 6, tar: 6, twe: 6 } },
   thd: { n: 'Propulsore iperspaziale', b: [10000, 20000, 6000], f: 2, d: '+30% velocità alle navi a iperspazio.', req: { bl: 7, thy: 3 } },
   tri: { n: 'Rete di ricerca intergalattica', b: [240000, 400000, 160000], f: 2, d: 'Collega i laboratori: la ricerca usa la somma dei migliori (livello + 1) laboratori.', req: { bl: 10, tcm: 8, thy: 8 } },
 };
@@ -336,7 +337,8 @@ function researchInfo(st, id, pl) {
   const cost = scaleCost(def.b, def.f, lvl);
   const lab = labLevel(st);
   let why = '';
-  if (st.rq.length >= 6) why = 'Coda piena';
+  if (def.max && lvl >= def.max) why = 'Livello massimo raggiunto';
+  else if (st.rq.length >= 6) why = 'Coda piena';
   else if (lab < 1) why = 'Serve un laboratorio';
   else if (!reqOk(st, null, def.req)) why = 'Requisiti mancanti';
   else if (pl && !canPay(pl, cost)) why = 'Risorse insufficienti';
@@ -415,7 +417,7 @@ function battle(A, D, rn) {
     const arr = [];
     for (const id in S.units) {
       const n = Math.floor(S.units[id] + 1e-9); if (n <= 0) continue; const u = UNITS[id];
-      const atk = u.atk * (1 + 0.1 * S.tech.w), sh = u.sh * (1 + 0.1 * S.tech.s), hp = u.hull * (1 + 0.1 * S.tech.a);
+      const mu = S.mul || 1, atk = u.atk * (1 + 0.1 * S.tech.w) * mu, sh = u.sh * (1 + 0.1 * S.tech.s) * mu, hp = u.hull * (1 + 0.1 * S.tech.a) * mu;
       for (let i = 0; i < n; i++) arr.push({ id, atk, ms: sh, s: sh, mh: hp, h: hp, rf: u.rf });
     }
     return arr;
@@ -671,7 +673,7 @@ function handleRaid(st, m) {
   const D = {}; for (const id in pl.fleet) D[id] = pl.fleet[id]; for (const id in pl.def) D[id] = pl.def[id];
   const tech = o ? pirateBase(o.level).tech : pirateBase(m.level).tech;
   const lvl = o ? o.level : m.level;
-  const res = Object.keys(D).length ? battle({ units: m.fleet, tech }, { units: D, tech: playerTech(st) }, () => rnd(st))
+  const res = Object.keys(D).length ? battle({ units: m.fleet, tech }, { units: D, tech: playerTech(st), mul: defenseMul(st, pl) }, () => rnd(st))
     : { winner: 'a', rounds: 0, a0: Object.assign({}, m.fleet), d0: {}, aL: Object.assign({}, m.fleet), dL: {} };
   // aggiorna pianeta
   const rd = restoreDefs(st, res.d0, res.dL);
@@ -710,6 +712,15 @@ function spawnOutpost(st) {
 }
 
 
+/* ------------------------------ difesa di sistema ------------------------------ */
+/* Un sistema è controllato quando ogni pianeta esistente al suo interno appartiene al giocatore. */
+function systemInfo(st, g, s) {
+  let total = 0, own = 0;
+  for (let p = 1; p <= NP; p++) { if (!worldAt(st, g, s, p).exists && !planetAt(st, g, s, p)) continue; total++; if (planetAt(st, g, s, p)) own++; }
+  const unlocked = (st.tech.tds || 0) >= 1;
+  return { total, own, full: total > 0 && own === total, unlocked, active: unlocked && total > 0 && own === total };
+}
+const defenseMul = (st, pl) => (pl && systemInfo(st, pl.g, pl.s).active) ? 2 : 1;
 /* ------------------------------ achievement ------------------------------ */
 const sx = (st, k) => st.stats[k] || 0, maxB = (st, id) => Math.max(0, ...st.planets.map(p => p.b[id] || 0)), T = (st, id) => st.tech[id] || 0;
 const shipsOf = (st, ids) => st.planets.reduce((a, p) => a + ids.reduce((b, i) => b + (p.fleet[i] || 0), 0), 0);
@@ -861,7 +872,7 @@ function empireTotals(st) {
 
 const api = {
   H, NG, NS, NP, RES, RN, BLD, TECH, SHIP, DEF, UNITS, SHIP_IDS, DEF_IDS, nameOf, newGame, advance, worldAt, tileState, dist, key,
-  planetById, planetAt, moonOf, colonyCount, fieldsOf, satEnergy, labPower, SAT, SAT_IDS, YARD_IDS, MOON, MOON_B, MOON_ONLY, DRIVE_BONUS, PHALANX_COST, buildAllowed, moonInfo, buildMoon, phalanxScan, phalanxRange, jumpFleet, jgCooldown, rates, energyInfo, solarNeeded, energyUse, energyGen, fusionDeut, capOf, empireFactor, labLevel, buildInfo, enqueueBuild, cancelBuild, ACH, ACH_RANKS, ACH_REWARD, achReward, achClaim, achStatus, achCheck, massBuild, massBuildTo, massUnit, OTYPE, baseOf, researchInfo, enqueueResearch, cancelResearch,
+  planetById, planetAt, moonOf, colonyCount, fieldsOf, satEnergy, labPower, SAT, SAT_IDS, YARD_IDS, MOON, MOON_B, MOON_ONLY, DRIVE_BONUS, PHALANX_COST, buildAllowed, moonInfo, buildMoon, phalanxScan, phalanxRange, jumpFleet, jgCooldown, rates, energyInfo, solarNeeded, energyUse, energyGen, fusionDeut, capOf, empireFactor, labLevel, buildInfo, enqueueBuild, cancelBuild, systemInfo, defenseMul, ACH, ACH_RANKS, ACH_REWARD, achReward, achClaim, achStatus, achCheck, massBuild, massBuildTo, massUnit, OTYPE, baseOf, researchInfo, enqueueResearch, cancelResearch,
   unitInfo, unitCost, maxAffordable, enqueueUnit, cancelUnit, flightInfo, sendFleet, recall, maxSlots, usedSlots, shipSpeed, capacity,
   pirateBase, pirateCap, reachOf, threats, empireTotals, score, reqList, battle, canPay, valueOf,
 };

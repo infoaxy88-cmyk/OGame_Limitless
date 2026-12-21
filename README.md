@@ -96,3 +96,6 @@ Tutto in `src/engine.js`:
 ## Idee per il futuro
 
 Effetti sonori, altri tipi di missione (riciclaggio, esplorazione), luna e stazioni orbitali, tecnologie di difesa più profonde, pirati con comportamenti diversi, statistiche e obiettivi a lungo termine.
+
+
+**Difesa di sistema** (ricerca, livello unico: 1,5M metallo, 3M cristallo, 1,5M deuterio): +100% ad attacco, scudi e struttura di navi e difese che difendono in un sistema dove ogni pianeta è del giocatore.

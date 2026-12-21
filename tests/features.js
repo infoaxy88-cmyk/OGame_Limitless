@@ -137,5 +137,26 @@ st.tech.tpl = 0; E.advance(st, st.t + 1); const m0 = E.rates(st, h).ph.m; st.tec
   ok(E.achStatus(sr).find(x => x.id === 'a01').claimed, 'Stato riscosso nello status');
 }
 
+/* ---- difesa di sistema ---- */
+{
+  const sd = E.newGame(31), h = sd.planets[0];
+  ok(E.TECH.tds && E.TECH.tds.max === 1 && E.TECH.tds.n === 'Difesa di sistema', 'Ricerca Difesa di sistema presente, livello unico');
+  ok(!E.researchInfo(sd, 'tds', h).ok, 'Difesa di sistema bloccata senza requisiti');
+  sd.tech.tds = 1; ok(E.researchInfo(sd, 'tds', h).why.includes('massimo'), 'Non si ricerca oltre il livello 1');
+  sd.tech.tds = 0; ok(E.systemInfo(sd, h.g, h.s).own >= 1 && E.defenseMul(sd, h) === 1, 'Senza ricerca nessun bonus');
+  sd.tech.tds = 1; const total = E.systemInfo(sd, h.g, h.s).total;
+  if (total > 1) ok(E.defenseMul(sd, h) === 1, 'Con posizioni non tue il bonus non è attivo');
+  for (let p = 1; p <= E.NP; p++) { if (E.planetAt(sd, h.g, h.s, p)) continue; if (!E.worldAt(sd, h.g, h.s, p).exists) continue; sd.planets.push(Object.assign({}, h, { id: 300 + p, p, b: Object.assign({}, h.b), fleet: {}, def: {} })); }
+  const si = E.systemInfo(sd, h.g, h.s); ok(si.full && si.active && E.defenseMul(sd, h) === 2, 'Sistema interamente controllato: bonus x2');
+  sd.tech.tds = 0; ok(E.defenseMul(sd, h) === 1, 'Senza ricerca il sistema pieno non dà bonus');
+  const u = { n_bc: 20 }, tech = { w: 0, s: 0, a: 0 }; let wins = 0, wins2 = 0;
+  for (let i = 0; i < 20; i++) {
+    let r1 = (() => { let x = i + 1; return () => (x = (x * 16807) % 2147483647) / 2147483647; })(), r2 = (() => { let x = i + 1; return () => (x = (x * 16807) % 2147483647) / 2147483647; })();
+    const a = E.battle({ units: { n_bc: 25 }, tech }, { units: u, tech }, r1), b = E.battle({ units: { n_bc: 25 }, tech }, { units: u, tech, mul: 2 }, r2);
+    if (a.winner === 'd') wins++; if (b.winner === 'd') wins2++;
+  }
+  ok(wins2 > wins, 'Il moltiplicatore x2 rende la difesa nettamente più forte');
+}
+
 console.log(fail ? `\n${fail} CONTROLLI FALLITI` : '\nTutti i controlli superati');
 process.exit(fail ? 1 : 0);
