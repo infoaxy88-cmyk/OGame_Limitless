@@ -1280,31 +1280,67 @@ function vnoise2(seed) {
   return (x, y) => (n(x * 0.5, y * 0.5) * 0.55 + n(x, y) * 0.3 + n(x * 2, y * 2) * 0.15);
 }
 const BAYER = [[0, 2], [3, 1]], planCache = {};
+/* Pianeti: sfera con rumore 3D, rilievo, nuvole, atmosfera e crateri; 128 px di risoluzione interna. */
+function noise3(seed) {
+  const hs = (i, j, k) => { let h = Math.imul(i | 0, 374761393) ^ Math.imul(j | 0, 668265263) ^ Math.imul(k | 0, 2147483647) ^ Math.imul(seed | 0, 1274126177); h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
+  const sm = t => t * t * (3 - 2 * t), l = (a, b, t) => a + (b - a) * t;
+  const n = (x, y, z) => { const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z), fx = sm(x - xi), fy = sm(y - yi), fz = sm(z - zi); return l(l(l(hs(xi, yi, zi), hs(xi + 1, yi, zi), fx), l(hs(xi, yi + 1, zi), hs(xi + 1, yi + 1, zi), fx), fy), l(l(hs(xi, yi, zi + 1), hs(xi + 1, yi, zi + 1), fx), l(hs(xi, yi + 1, zi + 1), hs(xi + 1, yi + 1, zi + 1), fx), fy), fz); };
+  return (x, y, z, oct) => { let a = 0, amp = 0.5, f = 1, t = 0; for (let i = 0; i < oct; i++) { a += amp * n(x * f, y * f, z * f); t += amp; amp *= 0.5; f *= 2.03; } return a / t; };
+}
+const mixc = (a, b, t) => { t = Math.max(0, Math.min(1, t)); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; };
+const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const hx = c => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
+const ATM = { terra: [90, 160, 255], ocean: [80, 170, 255], desert: [255, 170, 90], lava: [255, 90, 40], ice: [170, 225, 255], gas: [200, 140, 255], moon: null };
 function planetURL(kind, v, size) {
-  size = size || 32; const k = kind + v + size; if (planCache[k]) return planCache[k];
-  const S = 2, N2 = size * S, cv = document.createElement('canvas'); cv.width = cv.height = N2;
-  const x = cv.getContext('2d'), img = x.createImageData(N2, N2), dd = img.data, pal = (PLAN[kind] || PLAN.terra).map(hex), N = vnoise2(v * 7919 + 13), R = N2 / 2 - 2;
-  const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-  for (let j = 0; j < N2; j++) for (let i = 0; i < N2; i++) {
-    const dx = i + 0.5 - N2 / 2, dy = j + 0.5 - N2 / 2, d = Math.hypot(dx, dy); if (d > R + 1) continue;
-    const k4 = (j * N2 + i) * 4;
-    if (d > R) { dd[k4] = 8; dd[k4 + 1] = 12; dd[k4 + 2] = 34; dd[k4 + 3] = 255; continue; }
-    const nx = dx / R, ny = dy / R, nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny));
-    const lon = 8 + nx * 4.2 + (v % 7), lat = 7.5 + ny * 4.2;
-    let h = N(lon, lat);
-    if (kind === 'gas') h = (Math.sin(ny * 7 + N(lon * 0.5, lat * 0.5) * 3) + 1) / 2;
-    const f = kind === 'ocean' ? (h - 0.5) * 3.2 + 0.5 : kind === 'terra' ? (h - 0.5) * 3.2 + 0.45 : kind === 'ice' ? (h - 0.25) / 0.5 : kind === 'lava' ? (h - 0.3) / 0.5 : kind === 'gas' ? h : (h - 0.2) / 0.55;
-    const t = Math.max(0, Math.min(1, f)) * 2 + 1, i0 = Math.min(2, Math.floor(t)), col = mix(pal[i0], pal[i0 + 1], Math.min(1, t - i0));
-    const light = -nx * 0.55 - ny * 0.55 + nz * 0.62;
-    let m = kind === 'lava' ? 0.55 + 0.5 * Math.max(0, light) : 0.32 + 0.82 * Math.max(0, light) + 0.18 * nz;
-    let r = col[0] * m, g = col[1] * m, b = col[2] * m;
-    if (kind !== 'lava' && kind !== 'moon') { const rim = Math.pow(1 - nz, 3) * 0.9; r += 40 * rim; g += 90 * rim; b += 160 * rim; }
-    const spec = Math.pow(Math.max(0, light - 0.35) / 0.65, 6) * (kind === 'ocean' || kind === 'ice' ? 120 : 45); r += spec; g += spec; b += spec;
-    if (kind === 'moon') { const cr = N(lon * 2 + 9, lat * 2) > 0.74 ? 0.78 : 1; r *= cr; g *= cr; b *= cr; }
-    dd[k4] = Math.min(255, r); dd[k4 + 1] = Math.min(255, g); dd[k4 + 2] = Math.min(255, b); dd[k4 + 3] = 255;
+  const key = kind + v; if (planCache[key]) return planCache[key];
+  const N = 128, cv = document.createElement('canvas'); cv.width = cv.height = N; const x = cv.getContext('2d'), img = x.createImageData(N, N), D = img.data;
+  const nz3 = noise3(v * 7919 + 13), ox = (v % 97) * 1.7 + 3, oy = (v * 7 % 89) * 1.3 + 5, oz = (v * 13 % 83) * 1.1 + 7, R = N / 2 - 6;
+  const H = (px, py, pz, o) => nz3(px * 2.1 + ox, py * 2.1 + oy, pz * 2.1 + oz, o || 5);
+  const Ln = Math.hypot(0.5, 0.55, 0.68), L = [-0.5 / Ln, -0.55 / Ln, 0.68 / Ln];
+  const craters = []; { let q = v * 31 + 5; const r = () => { q = Math.imul(q ^ q >>> 15, 2246822519) + 1013904223 | 0; return ((q ^ q >>> 13) >>> 0) / 4294967296; }; for (let i = 0; i < 16; i++) { const a = r() * 6.28, b = Math.acos(2 * r() - 1); craters.push([Math.sin(b) * Math.cos(a), Math.cos(b), Math.sin(b) * Math.sin(a), 0.07 + r() * 0.17]); } }
+  const P = (PLAN[kind] || PLAN.terra).map(hx);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const dx = (i + 0.5 - N / 2) / R, dy = (j + 0.5 - N / 2) / R, d = Math.hypot(dx, dy), k4 = (j * N + i) * 4;
+    const atm = ATM[kind];
+    if (d > 1) {
+      if (atm && d < 1.09) { const a = Math.pow(1 - (d - 1) / 0.09, 2.2) * 0.55 * (0.35 + 0.65 * Math.max(0, -dx * L[0] * -1 * 0.5 + 0.5)); D[k4] = atm[0]; D[k4 + 1] = atm[1]; D[k4 + 2] = atm[2]; D[k4 + 3] = a * 255; }
+      continue;
+    }
+    const nx = dx, ny = dy, nz = Math.sqrt(Math.max(0, 1 - d * d)), edge = Math.min(1, (1 - d) * R + 0.5);
+    const h = H(nx, ny, nz, 5); let col, spec = 0, rough = 1, emit = 0, cloud = 0, sea = false;
+    if (kind === 'terra' || kind === 'ocean') {
+      const lvl = kind === 'terra' ? 0.52 : 0.64, lat = Math.abs(ny);
+      if (h < lvl) { sea = true; const dep = ss(lvl - 0.22, lvl, h); col = mixc([8, 28, 90], [40, 130, 205], dep); col = mixc(col, [120, 215, 225], ss(lvl - 0.04, lvl, h) * 0.8); spec = 1; }
+      else { const e = (h - lvl) / (1 - lvl); col = e < 0.06 ? [226, 210, 150] : mixc(mixc([62, 150, 62], [30, 100, 48], ss(0.06, 0.3, e)), mixc([120, 100, 70], [235, 235, 240], ss(0.62, 0.85, e)), ss(0.38, 0.62, e)); const dry = H(nx * 0.7, ny * 0.7, nz * 0.7, 3); col = mixc(col, [190, 165, 95], ss(0.55, 0.72, dry) * (1 - ss(0.3, 0.5, e)) * (kind === 'terra' ? 0.8 : 0.3)); }
+      if (lat + (h - 0.5) * 0.25 > 0.84) { col = mixc(col, [244, 248, 255], ss(0.84, 0.9, lat + (h - 0.5) * 0.25)); sea = false; spec = 0.25; }
+      cloud = ss(0.54, 0.74, H(nx * 1.4 + 9, ny * 1.4 - 4, nz * 1.4 + 2, 5)) * (kind === 'ocean' ? 0.9 : 0.78);
+    } else if (kind === 'desert') {
+      const band = Math.sin((h * 11 + ny * 4) * 3.14), dun = H(nx * 3, ny * 9, nz * 3, 3);
+      col = mixc(mixc([120, 56, 20], [196, 112, 48], ss(0.3, 0.7, h)), mixc([232, 172, 82], [255, 224, 150], ss(0.5, 0.9, dun)), 0.5 + 0.5 * band * 0.8); col = mixc(col, [70, 30, 14], ss(0.7, 0.86, H(nx * 4 + 1, ny * 4, nz * 4, 4)) * 0.7);
+    } else if (kind === 'lava') {
+      const r1 = 1 - Math.abs(H(nx * 1.6, ny * 1.6, nz * 1.6, 4) * 2 - 1), r2 = 1 - Math.abs(H(nx * 3.4 + 4, ny * 3.4, nz * 3.4, 4) * 2 - 1), crack = Math.max(ss(0.94, 0.985, r1), ss(0.955, 0.99, r2) * 0.8);
+      col = mixc([24, 12, 14], [78, 34, 28], ss(0.3, 0.8, h)); emit = crack; col = mixc(col, [255, 170, 40], crack); const pools = ss(0.8, 0.88, h); col = mixc(col, [255, 120, 30], pools * 0.9); emit = Math.max(emit, pools * 0.8);
+    } else if (kind === 'ice') {
+      col = mixc([150, 190, 235], [244, 250, 255], ss(0.3, 0.8, h)); const c1 = 1 - Math.abs(H(nx * 2.4 + 6, ny * 2.4, nz * 2.4, 4) * 2 - 1); col = mixc(col, [55, 110, 180], ss(0.93, 0.99, c1) * 0.85); spec = 0.6;
+    } else if (kind === 'gas') {
+      const w = H(nx * 0.6, ny * 2.5, nz * 0.6, 4) * 0.9, t = ny * 7.5 + w * 3.2 + Math.sin(ny * 3 + h * 2) * 0.4, f = (Math.sin(t) * 0.5 + 0.5) * 0.7 + H(nx * 1.5, ny * 6, nz * 1.5, 3) * 0.3; col = mixc(mixc(P[0], P[1], ss(0.1, 0.4, f)), mixc(P[2], P[3], ss(0.55, 0.9, f)), ss(0.35, 0.65, f));
+      const sx = nx + 0.5 - (v % 10) * 0.1, sy = ny - 0.35 + (v % 7) * 0.1, spot = Math.exp(-((sx * sx) / 0.03 + (sy * sy) / 0.008)); col = mixc(col, [255, 120, 80], spot * 0.85); col = mixc(col, [255, 220, 200], spot * ss(0.8, 1, spot) * 0.5);
+    } else { /* moon */
+      col = mixc([96, 98, 108], [168, 170, 182], ss(0.25, 0.8, h)); col = mixc(col, [70, 72, 82], ss(0.62, 0.78, H(nx * 1.2 + 3, ny * 1.2, nz * 1.2, 3)) * 0.6);
+      for (const c of craters) { const dd = Math.acos(Math.max(-1, Math.min(1, nx * c[0] + ny * c[1] + nz * c[2]))); if (dd < c[3] * 1.35) { const u = dd / c[3]; if (u < 1) col = mixc(col, [52, 54, 64], 0.55 * (1 - u * u)); else col = mixc(col, [215, 218, 228], 0.4 * (1 - (u - 1) / 0.35)); } }
+    }
+    /* rilievo: pendenza lungo la direzione della luce */
+    const e = 0.035, sl = H(nx + L[0] * e, ny + L[1] * e, nz + L[2] * e, 5) - h, bump = sea ? 0 : (kind === 'gas' ? 0 : -sl * 6.5);
+    let diff = nx * L[0] + ny * L[1] + nz * L[2]; const lit = Math.max(0, diff), lum = 0.1 + 0.95 * Math.pow(lit, 0.85) + bump * lit;
+    let r = col[0] * lum, g = col[1] * lum, b = col[2] * lum;
+    if (kind === 'lava' || emit) { const em = emit * (1 - lit * 0.4); r = r * (1 - emit) + 255 * em; g = g * (1 - emit) + 150 * em; b = b * (1 - emit) + 50 * em; }
+    if (cloud > 0) { const cl = 0.15 + 0.95 * Math.pow(lit, 0.8), a = cloud * (0.35 + 0.65 * lit); r = r * (1 - a) + 255 * cl * a; g = g * (1 - a) + 255 * cl * a; b = b * (1 - a) + 255 * cl * a; spec *= 1 - cloud; }
+    if (spec) { const hv = [L[0], L[1], L[2] + 1], hl = Math.hypot(...hv), sp = Math.pow(Math.max(0, (nx * hv[0] + ny * hv[1] + nz * hv[2]) / hl), 38) * spec * 190; r += sp; g += sp; b += sp; }
+    if (atm) { const rim = Math.pow(1 - nz, 2.6) * (0.25 + 0.75 * Math.max(0, lit + 0.25)); r += atm[0] * rim * 0.75; g += atm[1] * rim * 0.75; b += atm[2] * rim * 0.75; }
+    D[k4] = Math.min(255, r); D[k4 + 1] = Math.min(255, g); D[k4 + 2] = Math.min(255, b); D[k4 + 3] = 255 * edge;
   }
   x.putImageData(img, 0, 0);
-  return planCache[k] = cv.toDataURL();
+  return planCache[key] = cv.toDataURL();
 }
 const api = { PAL, SPR, sheet, css, planetURL, names: () => Object.keys(SPR) };
 if (typeof module !== 'undefined') module.exports = api; else root.Sprites = api;
