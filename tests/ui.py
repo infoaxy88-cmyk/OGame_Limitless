@@ -23,6 +23,8 @@ with sync_playwright() as p:
     pg.evaluate("__game.st().planets[0].b.bm=1;__game.st().stats.kills=1"); pg.wait_for_timeout(1300); pg.evaluate("__game.act('tab',{id:'ach'})")
     ok(pg.evaluate("document.querySelectorAll('.card.ach').length") == 50 and pg.evaluate("document.querySelectorAll('.card.ach.done').length") >= 2, 'Scheda Achievement: 50 carte e sblocchi in tempo reale')
     ok(pg.evaluate("document.querySelectorAll('.abar .seg').length") == 4, 'Barra di completamento con 4 gradi')
+    m0 = pg.evaluate("__game.st().planets[0].res.m"); pg.click('[data-act=achall]')
+    ok(pg.evaluate("__game.st().planets[0].res.m") >= m0 + 5000 and pg.evaluate("document.querySelector('[data-act=achall]')") is None, 'Riscossione dei premi dalla scheda Achievement')
     pg.evaluate("__game.act('tab',{id:'over'})")
     ok(pg.evaluate("document.documentElement.dataset.theme") == 'dark', 'Grafica sempre scura')
     pg.click('[data-act=menu]'); pg.click('[data-act=slotsave][data-i="1"]'); ok(pg.evaluate("!!localStorage.getItem('frontiera-stellare-v1-s1')"), 'Slot di salvataggio')

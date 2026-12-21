@@ -125,5 +125,17 @@ st.tech.tpl = 0; E.advance(st, st.t + 1); const m0 = E.rates(st, h).ph.m; st.tec
   E.achCheck(sb); E.achCheck(sb); ok(Object.keys(sb.ach).length === 50, 'Con una partita al massimo si sbloccano tutti i 50 (inclusa Leggenda)');
 }
 
+/* ---- premi achievement ---- */
+{
+  const sr = E.newGame(21), h = sr.planets[0]; sr.planets[0].b.bm = 1; E.achCheck(sr);
+  ok(E.achReward('a01').join() === '5000,2500,1000', 'Premio bronzo: 5000/2500/1000');
+  ok(E.achReward('a21')[0] === 50000 && E.achReward('a36')[0] === 500000 && E.achReward('a46')[0] === 5000000, 'Premi crescenti per grado');
+  ok(!E.achClaim(sr, 1, 'a08').ok, 'Non si riscuote un achievement non sbloccato');
+  const m0 = h.res.m, c = E.achClaim(sr, 1, 'a01'); ok(c.ok && h.res.m === m0 + 5000, 'Premio riscosso sul pianeta');
+  ok(!E.achClaim(sr, 1, 'a01').ok, 'Premio riscuotibile una sola volta');
+  sr.stats.kills = 1; sr.stats.spies = 3; E.achCheck(sr); const all = E.achClaim(sr, 1); ok(all.ok && all.n >= 2, 'Riscossione di tutti i premi pendenti');
+  ok(E.achStatus(sr).find(x => x.id === 'a01').claimed, 'Stato riscosso nello status');
+}
+
 console.log(fail ? `\n${fail} CONTROLLI FALLITI` : '\nTutti i controlli superati');
 process.exit(fail ? 1 : 0);

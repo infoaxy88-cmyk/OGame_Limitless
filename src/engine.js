@@ -772,9 +772,27 @@ const ACH = [
   ['a50', 'platinum', 'Leggenda', 'Ottieni tutti gli altri 49 achievement.', st => Object.keys(st.ach || {}).filter(k => k !== 'a50').length, 49],
 ];
 const ACH_RANKS = [['bronze', 'Bronzo', 12], ['silver', 'Argento', 25], ['gold', 'Oro', 38], ['platinum', 'Platino', 50]];
+const ACH_REWARD = { bronze: [5000, 2500, 1000], silver: [50000, 25000, 10000], gold: [500000, 250000, 100000], platinum: [5000000, 2500000, 1000000] };
+function achReward(id) {
+  const a = ACH.find(b => b[0] === id); if (!a) return [0, 0, 0];
+  const idx = ACH.filter(b => b[1] === a[1]).findIndex(b => b[0] === id), f = 1 + 0.05 * idx;
+  return ACH_REWARD[a[1]].map(v => Math.round(v * f / 100) * 100);
+}
+function achClaim(st, pid, id) {
+  const pl = planetById(st, pid); if (!pl) return { ok: false, err: 'Pianeta non valido' };
+  st.ach = st.ach || {}; st.achClaimed = st.achClaimed || {};
+  const ids = id ? [id] : ACH.map(a => a[0]); const got = [0, 0, 0]; let n = 0;
+  for (const i of ids) {
+    if (st.ach[i] == null) { if (id) return { ok: false, err: 'Achievement non ancora sbloccato' }; continue; }
+    if (st.achClaimed[i]) { if (id) return { ok: false, err: 'Premio già riscosso' }; continue; }
+    const r = achReward(i); st.achClaimed[i] = 1; n++; for (let k = 0; k < 3; k++) { got[k] += r[k]; pl.res[RES[k]] += r[k]; }
+  }
+  if (!n) return { ok: false, err: 'Nessun premio da riscuotere' };
+  log(st, `Premi achievement riscossi su ${pl.name}: ${got[0]} metallo, ${got[1]} cristallo, ${got[2]} deuterio.`, 'ok'); st.ver++; return { ok: true, n, got };
+}
 function achStatus(st) {
-  st.ach = st.ach || {};
-  return ACH.map(a => { const cur = Math.max(0, Math.min(a[5], Math.floor(a[4](st) + 1e-9))); return { id: a[0], tier: a[1], title: a[2], desc: a[3], cur, max: a[5], done: st.ach[a[0]] != null || cur >= a[5], t: st.ach[a[0]] }; });
+  st.ach = st.ach || {}; st.achClaimed = st.achClaimed || {};
+  return ACH.map(a => { const cur = Math.max(0, Math.min(a[5], Math.floor(a[4](st) + 1e-9))); return { id: a[0], tier: a[1], title: a[2], desc: a[3], cur, max: a[5], done: st.ach[a[0]] != null || cur >= a[5], t: st.ach[a[0]], reward: achReward(a[0]), claimed: !!st.achClaimed[a[0]] }; });
 }
 function achCheck(st) {
   st.ach = st.ach || {}; const fresh = [];
@@ -843,7 +861,7 @@ function empireTotals(st) {
 
 const api = {
   H, NG, NS, NP, RES, RN, BLD, TECH, SHIP, DEF, UNITS, SHIP_IDS, DEF_IDS, nameOf, newGame, advance, worldAt, tileState, dist, key,
-  planetById, planetAt, moonOf, colonyCount, fieldsOf, satEnergy, labPower, SAT, SAT_IDS, YARD_IDS, MOON, MOON_B, MOON_ONLY, DRIVE_BONUS, PHALANX_COST, buildAllowed, moonInfo, buildMoon, phalanxScan, phalanxRange, jumpFleet, jgCooldown, rates, energyInfo, solarNeeded, energyUse, energyGen, fusionDeut, capOf, empireFactor, labLevel, buildInfo, enqueueBuild, cancelBuild, ACH, ACH_RANKS, achStatus, achCheck, massBuild, massBuildTo, massUnit, OTYPE, baseOf, researchInfo, enqueueResearch, cancelResearch,
+  planetById, planetAt, moonOf, colonyCount, fieldsOf, satEnergy, labPower, SAT, SAT_IDS, YARD_IDS, MOON, MOON_B, MOON_ONLY, DRIVE_BONUS, PHALANX_COST, buildAllowed, moonInfo, buildMoon, phalanxScan, phalanxRange, jumpFleet, jgCooldown, rates, energyInfo, solarNeeded, energyUse, energyGen, fusionDeut, capOf, empireFactor, labLevel, buildInfo, enqueueBuild, cancelBuild, ACH, ACH_RANKS, ACH_REWARD, achReward, achClaim, achStatus, achCheck, massBuild, massBuildTo, massUnit, OTYPE, baseOf, researchInfo, enqueueResearch, cancelResearch,
   unitInfo, unitCost, maxAffordable, enqueueUnit, cancelUnit, flightInfo, sendFleet, recall, maxSlots, usedSlots, shipSpeed, capacity,
   pirateBase, pirateCap, reachOf, threats, empireTotals, score, reqList, battle, canPay, valueOf,
 };

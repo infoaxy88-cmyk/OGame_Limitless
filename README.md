@@ -28,7 +28,7 @@ La partita si salva da sola nel browser (`localStorage`). Dal menu puoi esportar
 - **Code di massa**: in Impero puoi accodare un edificio fino a un livello, o una quantità di unità, su tutte le colonie.
 - **Obiettivi ripetibili**: finita la lista di 18 traguardi parte una serie di sfide (avamposti eradicati, colonie).
 - **Interfaccia**: mappa a griglia del sistema, filtri e pulizia dei rapporti, scorciatoie (1-9 e 0 per le schede, [ ] per le colonie, P pausa, ? aiuto), 3 slot di salvataggio, migrazione dei vecchi salvataggi.
-- **Achievement**: 50 traguardi (20 bronzo, 15 argento, 10 oro, 5 platino) nella scheda Achievement, con una barra a quattro gradi: Bronzo a 12 sbloccati, Argento a 25, Oro a 38, Platino a 50. Gli sblocchi sono permanenti e vengono salvati con la partita.
+- **Achievement**: 50 traguardi (20 bronzo, 15 argento, 10 oro, 5 platino) nella scheda Achievement, con una barra a quattro gradi: Bronzo a 12 sbloccati, Argento a 25, Oro a 38, Platino a 50. Gli sblocchi sono permanenti e vengono salvati con la partita. Ogni achievement dà un premio in risorse (bronzo 5.000/2.500/1.000, argento ×10, oro ×100, platino ×1000, con un +5% per ogni traguardo successivo dello stesso grado), da riscuotere sulla colonia selezionata.
 - **Tempo**: velocità da pausa a x1000 (predefinita x100). A pagina chiusa il tempo scorre a x10, fino a 7 giorni di gioco, con un riepilogo al ritorno.
 
 ## Struttura

@@ -31,7 +31,7 @@ const dist2 = (a, b) => E.dist(a, b);
 function snapshot() { return JSON.stringify({ v: 2, real: Date.now(), speed: ui.speed, paused: ui.paused, sel: ui.sel, seen: ui.seen, st }, (k, v) => k[0] === '_' ? undefined : v); }
 function save() { try { localStorage.setItem(SAVE, snapshot()); } catch (e) { } }
 function parseSave(raw) { const d = JSON.parse(raw); if (!d || !d.st || !Array.isArray(d.st.planets) || !d.st.outposts) throw new Error('Salvataggio non valido'); d.old = (d.v || 1) < 2; return d; }
-function migrate(s) { s.debris = s.debris || {}; s.goals = s.goals || {}; s.cleared = s.cleared || {}; s.respawn = s.respawn || []; s.ach = s.ach || {}; for (const p of s.planets) { p.b = p.b || {}; p.bq = p.bq || []; p.sq = p.sq || []; p.fleet = p.fleet || {}; p.def = p.def || {}; } for (const k in s.outposts) s.outposts[k].type = s.outposts[k].type || 'raider'; }
+function migrate(s) { s.debris = s.debris || {}; s.goals = s.goals || {}; s.cleared = s.cleared || {}; s.respawn = s.respawn || []; s.ach = s.ach || {}; s.achClaimed = s.achClaimed || {}; for (const p of s.planets) { p.b = p.b || {}; p.bq = p.bq || []; p.sq = p.sq || []; p.fleet = p.fleet || {}; p.def = p.def || {}; } for (const k in s.outposts) s.outposts[k].type = s.outposts[k].type || 'raider'; }
 function apply(d) { st = d.st; ui.speed = d.speed || 100; ui.paused = !!d.paused; migrate(st); ui.sel = d.sel || 1; ui.seen = d.seen || 0; if (!E.planetById(st, ui.sel)) ui.sel = st.planets[0].id; const p = P(); ui.mapG = p.g; ui.mapS = p.s; }
 function fresh() { st = E.newGame(); E.advance(st, 1); ui.sel = 1; ui.seen = 0; ui.mapG = 1; ui.mapS = 25; ui.tab = 'over'; F.ships = {}; }
 
@@ -98,8 +98,8 @@ function renderSide() {
   $('#side').innerHTML = `<h2>COLONIE (${E.colonyCount(st)})</h2>` + st.planets.filter(p => !p.moon).map(p => { const m = E.moonOf(st, p.id); return row(p) + (m ? row(m) : ''); }).join('') + `<p class="dim" style="margin:6px 2px;font-size:11px">B edificio · C cantiere · ☠ pirati in zona</p>`;
 }
 function renderTabs() {
-  const unseen = st.reports.filter(r => r.id > ui.seen).length;
-  $('#tabs').innerHTML = TABS.map(([id, nm]) => `<button class="btn sm ${ui.tab === id ? 'on' : ''}" data-act="tab" data-id="${id}">${nm}${id === 'rep' && unseen ? `<span class="badge">${unseen}</span>` : ''}</button>`).join('');
+  const unseen = st.reports.filter(r => r.id > ui.seen).length, claimable = Object.keys(st.ach || {}).filter(k => !(st.achClaimed || {})[k]).length;
+  $('#tabs').innerHTML = TABS.map(([id, nm]) => `<button class="btn sm ${ui.tab === id ? 'on' : ''}" data-act="tab" data-id="${id}">${nm}${id === 'rep' && unseen ? `<span class="badge">${unseen}</span>` : ''}${id === 'ach' && claimable ? `<span class="badge">${claimable}</span>` : ''}</button>`).join('');
 }
 function renderLog() {
   $('#logbox').innerHTML = '<h2>REGISTRO</h2>' + st.log.slice(0, 7).map(l => `<div class="${l.cls}">${clock(l.t).replace('GIORNO ', 'G')} › ${esc(l.txt)}</div>`).join('');
@@ -301,24 +301,28 @@ function mapTab() {
 }
 
 /* ---------- achievement ---------- */
+const rchips = r => RES.map((k, i) => r[i] > 0 ? `<span class="chip ${k}"><b></b>${fmt(r[i])}</span>` : '').join('');
 const TIER = { bronze: 'Bronzo', silver: 'Argento', gold: 'Oro', platinum: 'Platino' };
 function achTab() {
   const A = E.achStatus(st), n = A.filter(a => a.done).length, R = E.ACH_RANKS;
   const reached = R.filter(r => n >= r[2]), rank = reached.length ? reached[reached.length - 1] : null, next = R.find(r => n < r[2]);
   let lo = 0; const segs = R.map(r => { const w = r[2] - lo, fill = Math.max(0, Math.min(1, (n - lo) / w)) * 100, html = `<div class="seg ${r[0]} ${n >= r[2] ? 'got' : ''}" style="flex:${w}"><div class="bar"><i style="width:${fill}%"></i></div><div class="sl"><span class="medal sm ${r[0]}">★</span> ${r[1]}<b>${r[2]}</b></div></div>`; lo = r[2]; return html; }).join('');
   const per = ['bronze', 'silver', 'gold', 'platinum'].map(t => { const l = A.filter(a => a.tier === t); return `<span class="chip"><span class="medal sm ${t}">★</span> ${TIER[t]} ${l.filter(a => a.done).length}/${l.length}</span>`; }).join('');
+  const pend = A.filter(a => a.done && !a.claimed), tot = pend.reduce((t, a) => t.map((v, i) => v + a.reward[i]), [0, 0, 0]), tgt = P();
+  const claim = `<div class="panel" style="margin-top:12px"><h2>Premi</h2>${pend.length ? `<div class="row"><span><b>${pend.length}</b> ${pend.length === 1 ? 'premio' : 'premi'} da riscuotere:</span><span class="costs">${rchips(tot)}</span><span style="margin-left:auto"></span><button class="btn" data-act="achall">Riscuoti su ${esc(tgt.name)}</button></div>` : '<p class="dim" style="margin:0">Nessun premio da riscuotere. Ogni achievement sbloccato dà una ricompensa in risorse, che va alla colonia selezionata.</p>'}</div>`;
   const flt = [['all', 'Tutti'], ['bronze', 'Bronzo'], ['silver', 'Argento'], ['gold', 'Oro'], ['platinum', 'Platino'], ['done', 'Sbloccati'], ['todo', 'Da fare']];
   const list = A.filter(a => ui.achF === 'all' || (ui.achF === 'done' ? a.done : ui.achF === 'todo' ? !a.done : a.tier === ui.achF));
   return `<div class="panel"><h2>Achievement</h2>
   <div class="arank">${rank ? `<span class="medal lg ${rank[0]}">★</span>` : '<span class="medal lg none">★</span>'}<div><div class="dim">Grado attuale</div><b class="rk">${rank ? rank[1] : 'Nessun grado'}</b><div class="dim">${n}/${A.length} sbloccati${next ? ` · ancora ${next[2] - n} per il grado ${next[1]}` : ' · massimo grado raggiunto'}</div></div></div>
   <div class="abar" role="img" aria-label="${n} achievement su ${A.length}">${segs}</div>
   <div class="row" style="margin:10px 0 4px">${per}</div></div>
+  ${claim}
   <div class="row" style="margin:12px 0">${flt.map(([k, nm]) => `<button class="btn sm ${ui.achF === k ? 'on' : 'ghost'}" data-act="achf" data-f="${k}">${nm}</button>`).join('')}</div>
-  <div class="cards">${list.map(a => `<div class="card ach ${a.tier} ${a.done ? 'done' : 'todo'}"><div class="ch"><span class="medal ${a.tier}">${a.done ? '★' : '🔒'}</span><div><h3>${a.title}</h3><div class="lv">${TIER[a.tier]}${a.done ? ` · <em>sbloccato${a.t != null ? ' · giorno ' + (Math.floor(a.t / 86400) + 1) : ''}</em>` : ''}</div></div></div><p class="dsc">${a.desc}</p><div class="pb"><i style="width:${a.done ? 100 : a.cur / a.max * 100}%"></i></div><div class="dim" style="font-size:12px">${a.done ? 'Completato' : `${fmt(a.cur)} / ${fmt(a.max)}`}</div></div>`).join('') || '<p class="dim">Nessun achievement in questa categoria.</p>'}</div>`;
+  <div class="cards">${list.map(a => `<div class="card ach ${a.tier} ${a.done ? 'done' : 'todo'}"><div class="ch"><span class="medal ${a.tier}">${a.done ? '★' : '🔒'}</span><div><h3>${a.title}</h3><div class="lv">${TIER[a.tier]}${a.done ? ` · <em>sbloccato${a.t != null ? ' · giorno ' + (Math.floor(a.t / 86400) + 1) : ''}</em>` : ''}</div></div></div><p class="dsc">${a.desc}</p><div class="pb"><i style="width:${a.done ? 100 : a.cur / a.max * 100}%"></i></div><div class="dim" style="font-size:12px">${a.done ? 'Completato' : `${fmt(a.cur)} / ${fmt(a.max)}`}</div><div class="row" style="margin-top:auto"><span class="costs" title="Premio">${rchips(a.reward)}</span>${a.done ? (a.claimed ? '<span class="dim" style="margin-left:auto">Riscosso</span>' : `<button class="btn sm grn" style="margin-left:auto" data-act="achone" data-id="${a.id}">Riscuoti</button>`) : ''}</div></div>`).join('') || '<p class="dim">Nessun achievement in questa categoria.</p>'}</div>`;
 }
 function checkAch(silent) {
   const f = E.achCheck(st); if (!f.length || silent) return;
-  const A = E.achStatus(st); f.slice(0, 3).forEach(id => toast('Achievement sbloccato: ' + A.find(a => a.id === id).title)); if (f.length > 3) toast(`+${f.length - 3} altri achievement sbloccati`);
+  const A = E.achStatus(st); f.slice(0, 3).forEach(id => toast('Achievement sbloccato: ' + A.find(a => a.id === id).title + ' · premio disponibile')); if (f.length > 3) toast(`+${f.length - 3} altri achievement sbloccati`);
 }
 function riskOf(mine, power) { const r = power > 0 ? mine / power : 99; return r < 1.2 ? ['Pericolo', 'bad', 0] : r < 3 ? ['Attenzione', 'warn', 1] : ['Sicura', 'good', 2]; }
 function thrTab() {
@@ -389,7 +393,7 @@ const HELP = `<h2>COME SI GIOCA</h2>
 <p><b class="good">Lune.</b> Con la Tecnologia iperspaziale puoi costruire una luna accanto a un pianeta (5M metallo, 1,5M cristallo, 100K deuterio). Sulla luna: Base lunare (campi), Falange sensoriale (spia gli avamposti vicini), Portale iperspaziale (salto istantaneo tra lune). Le lune non producono e non subiscono raid.</p>
 <p><b class="good">Detriti e riciclaggio.</b> Le battaglie lasciano un campo di detriti: invia Riciclatrici (missione Riciclaggio) per raccoglierlo. I Satelliti solari producono energia ma restano vulnerabili. La Fabbrica di naniti dimezza i tempi di costruzione per livello.</p>
 <p><b class="good">Pirati diversi.</b> Razziatori (equilibrati), Predoni di deuterio (più deboli ma raid frequenti che rubano soprattutto carburante) e Fortezze (molto forti, bottino doppio e taglia tripla).</p>
-<p><b class="good">Achievement.</b> 50 traguardi in quattro categorie (bronzo, argento, oro, platino). La barra mostra il grado: Bronzo a 12 sbloccati, Argento a 25, Oro a 38, Platino a 50.</p>
+<p><b class="good">Achievement.</b> 50 traguardi in quattro categorie (bronzo, argento, oro, platino). Ogni achievement dà un premio in risorse da riscuotere sulla colonia selezionata. La barra mostra il grado: Bronzo a 12 sbloccati, Argento a 25, Oro a 38, Platino a 50.</p>
 <p><b class="good">Scorciatoie.</b> 1-9 e 0 cambiano scheda, [ e ] cambiano colonia, P pausa, ? aiuto. La scheda Minacce mostra il rischio di ogni colonia. In Impero puoi accodare edifici e unità su tutte le colonie.</p>
 <p><b class="good">Tempo.</b> Il gioco scorre anche a pagina chiusa, ma a velocità ridotta (x10, massimo 7 giorni). Salva da solo ogni pochi secondi.</p>
 <div class="row" style="margin-top:12px"><button class="btn" data-act="close">CHIUDI</button></div>`;
@@ -431,6 +435,8 @@ function act(a, d, el) {
     case 'mgal': ui.mapG = +d.g; ui.mapP = 0; return renderMain();
     case 'msys': ui.mapS = +d.s; ui.mapP = 0; return renderMain();
     case 'mpos': ui.mapP = ui.mapP === +d.p ? 0 : +d.p; return renderMain();
+    case 'achone': { const r = E.achClaim(st, pl.id, d.id); if (!r.ok) toast(r.err, 1); else toast('Premio riscosso su ' + pl.name); return renderAll(); }
+    case 'achall': { const r = E.achClaim(st, pl.id); if (!r.ok) toast(r.err, 1); else toast(`${r.n} premi riscossi su ${pl.name}`); return renderAll(); }
     case 'achf': ui.achF = d.f; return renderMain();
     case 'repf': ui.repF = d.f; return renderMain();
     case 'repall': { const ids = st.reports.filter(r => ui.repF === 'all' || r.kind === ui.repF).map(r => r.id), anyClosed = ids.some(i => !ui.open[i]); for (const i of ids) ui.open[i] = anyClosed; return renderMain(); }
