@@ -58,6 +58,10 @@ python3 build.py
 - **Difese**: Lanciamissili, Laser leggero e pesante, Cannone Gauss, Cannone ionico, Lanciaplasma, Cupola scudo piccola e grande.
 - **Flotte**: attacco, schieramento, trasporto, riciclaggio, spionaggio, colonizzazione.
 
+## Installazione come app (PWA)
+
+Aprendo la versione ospitata su GitHub Pages (cartella `docs/`) da smartphone, il gioco si può installare: su Android con Chrome menu ⋮ → «Installa app», su iPhone con Safari Condividi → «Aggiungi a Home». Funziona anche offline grazie al service worker (`docs/sw.js`, rigenerato da `python3 build.py`). Il salvataggio resta nel browser del dispositivo.
+
 ## Funzioni di gioco aggiuntive
 
 - **Eventi casuali** (ogni 20-50 ore di gioco): tempesta solare, boom minerario, mercante di passaggio, asteroide ricco, relitto, scoperta scientifica, segnale pirata.
