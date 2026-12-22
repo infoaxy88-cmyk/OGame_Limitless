@@ -170,5 +170,36 @@ st.tech.tpl = 0; E.advance(st, st.t + 1); const m0 = E.rates(st, h).ph.m; st.tec
   h.b.bm = 0; while (E.usedFields(h) < E.fieldsOf(h)) h.b.sm = (h.b.sm || 0) + 1; ok(E.buildInfo(stt, h, 'bt').ok, 'Si costruisce anche a pianeta pieno');
 }
 
+/* ---- eventi, mercante, comandanti, campagna, storico ---- */
+{
+  const a = E.newGame(51), b = E.newGame(51); E.advance(a, 40 * 86400); E.advance(b, 40 * 86400);
+  ok(a.ev.hist.length >= 5 && JSON.stringify(a.ev.hist) === JSON.stringify(b.ev.hist), 'Eventi casuali presenti e deterministici');
+  ok(a.hist.length >= 10 && a.hist.length <= 160, 'Storico statistiche campionato e limitato');
+  const se = E.newGame(52), h = se.planets[0]; h.b.bs = 5; h.b.bm = 5; const r0 = E.rates(se, h);
+  se.ev.act.push({ id: 'solar', until: 1e9 }); const r1 = E.rates(se, h); ok(r1.genE < r0.genE * 0.66 && r1.genE > r0.genE * 0.64, 'Tempesta solare: energia -35%');
+  se.ev.act = [{ id: 'boom', until: 1e9 }]; const r2 = E.rates(se, h); ok(r2.m > r0.m * 1.3, 'Boom minerario: più metallo');
+  se.ev.act = [];
+  // mercante
+  h.res = { m: 100000, c: 0, d: 0 }; ok(E.tradeFee(se) === 0.2 && E.tradeQuote(se, 'm', 'd', 3000) === 800, 'Scambio: commissione 20% (3000 metallo = 800 deuterio)');
+  const tr = E.trade(se, h.id, 'm', 'c', 10000); ok(tr.ok && h.res.m === 90000 && h.res.c === 5000 && tr.got === 5000, 'Scambio eseguito (10000 metallo = 5000 cristallo)');
+  ok(!E.trade(se, h.id, 'm', 'm', 10).ok && !E.trade(se, h.id, 'm', 'c', 1e9).ok, 'Scambi non validi rifiutati');
+  se.ev.act = [{ id: 'merchant', until: 1e9 }]; ok(E.tradeFee(se) === 0.05, 'Mercante di passaggio: commissione 5%'); se.ev.act = [];
+  // comandanti
+  h.res = { m: 1e7, c: 1e7, d: 1e7 }; ok(E.cmdSlots(se) === 1, 'Un solo slot comandante senza achievement');
+  const rb = E.rates(se, h); ok(E.cmdHire(se, h.id, 'eng').ok, 'Assunzione ingegnere');
+  ok(E.rates(se, h).m > rb.m * 1.09, 'Ingegnere: +10% produzione'); ok(E.cmdPromote(se, h.id).ok && h.cmd.lv === 2 && E.rates(se, h).m > rb.m * 1.19, 'Promozione a livello 2');
+  const h2 = Object.assign({}, h, { id: 99, cmd: null, b: {} }); h2.res = { m: 1e7, c: 1e7, d: 1e7 }; se.planets.push(h2); ok(!E.cmdHire(se, 99, 'adm').ok, 'Nessuno slot libero');
+  se.ach = {}; for (let i = 0; i < 6; i++) se.ach['x' + i] = 1; ok(E.cmdSlots(se) === 2, 'Ogni 6 achievement un nuovo slot');
+  ok(E.cmdHire(se, 99, 'adm').ok && E.defenseMul(se, h2) > 1.14 && E.defenseMul(se, h2) < 1.16, 'Ammiraglio: +15% in difesa');
+  E.cmdDismiss(se, 99); h2.cmd = { t: 'qm', lv: 2 }; ok(E.capOf(h2, 'm') === E.capOf(Object.assign({}, h2, { cmd: null }), 'm') * 2, 'Intendente: magazzini x2 a livello 2');
+  h2.cmd = { t: 'yard', lv: 3 }; h2.b = { by: 1 }; const ty = E.unitInfo(se, h2, 'd_rl', 1).time, t0y = E.unitInfo(se, Object.assign({}, h2, { cmd: null }), 'd_rl', 1).time; ok(Math.abs(ty - t0y * 0.7) < 1e-6 || ty === 1, 'Capocantiere livello 3: -30% sui tempi');
+  // campagna
+  const sc = E.newGame(53); ok(E.campInfo(sc).libCount === 0 && sc.camp.won == null, 'Campagna iniziale');
+  for (const k of Object.keys(sc.outposts)) if (sc.outposts[k].g === 1) delete sc.outposts[k]; E.campCheck(sc);
+  const home = sc.planets[0]; ok(sc.camp.lib[1] != null && E.campInfo(sc).libCount === 1, 'Galassia 1 liberata quando non restano avamposti');
+  for (const k of Object.keys(sc.outposts)) delete sc.outposts[k]; E.campCheck(sc);
+  ok(sc.camp.won != null && sc.camp.final > 0 && E.campInfo(sc).libCount === E.NG, 'Vittoria con tutte le galassie libere');
+}
+
 console.log(fail ? `\n${fail} CONTROLLI FALLITI` : '\nTutti i controlli superati');
 process.exit(fail ? 1 : 0);

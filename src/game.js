@@ -5,11 +5,11 @@ const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || d
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const KIND = { terra: 'Terrestre', ocean: 'Oceanico', desert: 'Desertico', lava: 'Vulcanico', ice: 'Ghiacciato', gas: 'Gassoso', moon: 'Luna' };
 const TYPES = { attack: 'Attacco', spy: 'Spionaggio', colonize: 'Colonizzazione', transport: 'Trasporto', deploy: 'Schieramento', recycle: 'Riciclaggio' };
-const TABS = [['over', 'Panoramica'], ['build', 'Edifici'], ['res', 'Ricerca'], ['yard', 'Cantiere'], ['def', 'Difese'], ['fleet', 'Flotte'], ['map', 'Mappa'], ['thr', 'Minacce'], ['rep', 'Rapporti'], ['emp', 'Impero'], ['ach', 'Achievement']];
+const TABS = [['over', 'Panoramica'], ['build', 'Edifici'], ['res', 'Ricerca'], ['yard', 'Cantiere'], ['def', 'Difese'], ['fleet', 'Flotte'], ['map', 'Mappa'], ['thr', 'Minacce'], ['rep', 'Rapporti'], ['emp', 'Impero'], ['ach', 'Achievement'], ['mkt', 'Mercato'], ['camp', 'Campagna']];
 const WAR = ['n_fl', 'n_fp', 'n_cr', 'n_bs', 'n_bc', 'n_bm', 'n_ds', 'n_dst'];
 
 let st, last = Date.now(), lastVer = -1, saveAt = 0, pending = false, pressing = false;
-const ui = { achF: 'all', theme: 'dark', repF: 'all', mapP: 0, massLvl: 5, massQ: 10, massU: 'd_rl', tab: 'over', sel: 1, speed: 100, paused: false, mapG: 1, mapS: 25, open: {}, qty: {}, seen: 0, massSel: 'bm', welcomed: false };
+const ui = { achF: 'all', theme: 'dark', repF: 'all', mapP: 0, massLvl: 5, massQ: 10, massU: 'd_rl', tab: 'over', sel: 1, speed: 100, paused: false, mapG: 1, mapS: 25, open: {}, qty: {}, seen: 0, massSel: 'bm', welcomed: false, tr: { give: 'm', get: 'd', amt: 10000 } };
 const F = { m: false, jt: 0, ships: {}, g: 1, s: 27, p: 5, type: 'attack', spd: 100, cargo: { m: 0, c: 0, d: 0 } };
 
 /* ---------- utilità ---------- */
@@ -31,7 +31,7 @@ const dist2 = (a, b) => E.dist(a, b);
 function snapshot() { return JSON.stringify({ v: 2, real: Date.now(), speed: ui.speed, paused: ui.paused, sel: ui.sel, seen: ui.seen, st }, (k, v) => k[0] === '_' ? undefined : v); }
 function save() { try { localStorage.setItem(SAVE, snapshot()); } catch (e) { } }
 function parseSave(raw) { const d = JSON.parse(raw); if (!d || !d.st || !Array.isArray(d.st.planets) || !d.st.outposts) throw new Error('Salvataggio non valido'); d.old = (d.v || 1) < 2; return d; }
-function migrate(s) { s.debris = s.debris || {}; s.goals = s.goals || {}; s.cleared = s.cleared || {}; s.respawn = s.respawn || []; s.ach = s.ach || {}; s.achClaimed = s.achClaimed || {}; for (const p of s.planets) { p.b = p.b || {}; p.bq = p.bq || []; p.sq = p.sq || []; p.fleet = p.fleet || {}; p.def = p.def || {}; } for (const k in s.outposts) s.outposts[k].type = s.outposts[k].type || 'raider'; }
+function migrate(s) { s.ev = s.ev || { next: s.t + 14 * 3600, act: [], hist: [] }; s.camp = s.camp || { lib: {}, won: null, final: null }; s.camp.k = s.camp.k || {}; s.hist = s.hist || []; s.hnext = s.hnext || s.t; s.hint = s.hint || 7200; s.debris = s.debris || {}; s.goals = s.goals || {}; s.cleared = s.cleared || {}; s.respawn = s.respawn || []; s.ach = s.ach || {}; s.achClaimed = s.achClaimed || {}; for (const p of s.planets) { p.b = p.b || {}; p.bq = p.bq || []; p.sq = p.sq || []; p.fleet = p.fleet || {}; p.def = p.def || {}; } for (const k in s.outposts) s.outposts[k].type = s.outposts[k].type || 'raider'; }
 function apply(d) { st = d.st; ui.speed = d.speed || 100; ui.paused = !!d.paused; migrate(st); ui.sel = d.sel || 1; ui.seen = d.seen || 0; if (!E.planetById(st, ui.sel)) ui.sel = st.planets[0].id; const p = P(); ui.mapG = p.g; ui.mapS = p.s; }
 function fresh() { st = E.newGame(); E.advance(st, 1); ui.sel = 1; ui.seen = 0; ui.mapG = 1; ui.mapS = 25; ui.tab = 'over'; F.ships = {}; }
 
@@ -173,7 +173,7 @@ function overTab() {
   <div class="cols"><div class="panel"><h2>Pianeta</h2><div class="planet-head">${plimg(pl.kind, pl.v, 96)}<div><input class="name" type="text" id="pname" data-in="rename" value="${esc(pl.name)}" maxlength="22" aria-label="Nome del pianeta"><p class="dim" style="margin:6px 0 2px">[${pl.g}:${pl.s}:${pl.p}] · ${KIND[pl.kind]} · ${pl.temp}°C</p><p style="margin:2px 0">Campi ${used}/${E.fieldsOf(pl)}</p></div></div>
   <h3 style="margin:8px 0 6px;color:var(--yel)">Produzione</h3><div class="prod">${row('m', 'Metallo')}${row('c', 'Cristallo')}${row('d', 'Deuterio')}</div>
   ${ef < 1 ? `<p class="warn">Gestione impero: produzione e ricerca al ${Math.round(ef * 100)}%.</p>` : ''}</div>${energyPanel(pl, r)}</div>
-  ${sysDefPanel(pl)}
+  ${evBanner()}${sysDefPanel(pl)}${cmdPanel(pl)}
   ${moonPanel(pl)}
   <div class="cols"><div class="panel"><h2>Pirati nel raggio (${th.length})</h2>${th.length ? th.map(o => threatRow(o, pl)).join('') : '<p class="dim">Nessun avamposto pirata minaccia questo pianeta.</p>'}</div>
   <div class="stack"><div class="panel"><h2>In costruzione</h2>${queuesHTML(pl)}</div><div class="panel"><h2>Flotta e difese qui</h2><p>${shipList(pl.fleet)}</p><p>${shipList(pl.def)}</p></div></div></div>`;
@@ -331,6 +331,12 @@ function checkAch(silent) {
   const f = E.achCheck(st); if (!f.length || silent) return;
   const A = E.achStatus(st); f.slice(0, 3).forEach(id => toast('Achievement sbloccato: ' + A.find(a => a.id === id).title + ' · premio disponibile')); if (f.length > 3) toast(`+${f.length - 3} altri achievement sbloccati`);
 }
+function checkNews() {
+  const h = st.ev.hist[0]; if (ui.evT === undefined) ui.evT = h ? h.t : -1;
+  if (h && h.t !== ui.evT) { ui.evT = h.t; toast(h.txt, E.EVT[h.id] && E.EVT[h.id].bad); }
+  const n = Object.keys(st.camp.lib).length; if (ui.libN === undefined) ui.libN = n; if (n > ui.libN) { ui.libN = n; toast('Galassia liberata! Premio accreditato sulla capitale'); }
+  if (st.camp.won != null && !st.camp.shown) { st.camp.shown = true; modal(`<h2>VITTORIA!</h2><p>Hai liberato tutte le galassie dai pirati.</p><p>Giorno di gioco: <b>${Math.floor(st.camp.won / 86400) + 1}</b><br>Punteggio finale: <b>${fmt(st.camp.final)}</b></p><p class="dim">Puoi continuare a giocare liberamente: l'impero resta tuo.</p><button class="btn" data-act="close">Continua</button>`); }
+}
 function riskOf(mine, power) { const r = power > 0 ? mine / power : 99; return r < 1.2 ? ['Pericolo', 'bad', 0] : r < 3 ? ['Attenzione', 'warn', 1] : ['Sicura', 'good', 2]; }
 function thrTab() {
   const rows = st.planets.filter(p => !p.moon).map(p => {
@@ -355,10 +361,67 @@ function repTab() {
   const list = st.reports.filter(r => ui.repF === 'all' || r.kind === ui.repF);
   if (st.reports.length && !list.length) return bar + '<div class="panel"><p class="dim">Nessun rapporto di questo tipo.</p></div>';
   if (!st.reports.length) return '<div class="panel"><h2>RAPPORTI</h2><p class="dim">Nessun rapporto: spionaggi, battaglie e raid compariranno qui.</p></div>';
-  return bar + list.map(r => { const o = ui.open[r.id]; return `<div class="rep ${r.ok === 'good' ? 'good' : r.ok === 'bad' ? 'bad' : ''}"><button data-act="rep" data-id="${r.id}">${ico(r.kind === 'spy' ? 'tsp' : r.kind === 'raid' ? 'p_ship' : 'twe', 2)}<span style="flex:1"><b style="font-weight:700">${esc(r.title)}</b> <span class="dim">· ${clock(r.t)}</span></span><span style="font-weight:700">${o ? '–' : '+'}</span></button>${o ? `<div class="bd">${r.lines.map(l => `<p>${esc(l)}</p>`).join('')}${r.det ? battleTable(r.det) : ''}${r.intel ? `<p>${r.intel.fleet ? 'Flotta: ' + shipList(r.intel.fleet) : ''}</p><p>${r.intel.def ? 'Difese: ' + shipList(r.intel.def) : ''}</p>` : ''}</div>` : ''}</div>`; }).join('');
+  return bar + list.map(r => { const o = ui.open[r.id]; return `<div class="rep ${r.ok === 'good' ? 'good' : r.ok === 'bad' ? 'bad' : ''}"><button data-act="rep" data-id="${r.id}">${ico(r.kind === 'spy' ? 'tsp' : r.kind === 'raid' ? 'p_ship' : r.kind === 'info' ? 'star' : 'twe', 2)}<span style="flex:1"><b style="font-weight:700">${esc(r.title)}</b> <span class="dim">· ${clock(r.t)}</span></span><span style="font-weight:700">${o ? '–' : '+'}</span></button>${o ? `<div class="bd">${r.lines.map(l => `<p>${esc(l)}</p>`).join('')}${r.det ? battleTable(r.det) : ''}${r.intel ? `<p>${r.intel.fleet ? 'Flotta: ' + shipList(r.intel.fleet) : ''}</p><p>${r.intel.def ? 'Difese: ' + shipList(r.intel.def) : ''}</p>` : ''}</div>` : ''}</div>`; }).join('');
 }
 
 /* ---------- impero ---------- */
+
+/* ---------- eventi, mercato, comandanti, campagna, statistiche ---------- */
+const RC = { m: '#c3cde6', c: '#66c9ff', d: '#62d56e' };
+function evBanner() {
+  const a = st.ev.act.filter(x => x.until > st.t); if (!a.length) return '';
+  return `<div class="hint">${ico('alert', 2)}<span><b>Eventi attivi</b> ${a.map(x => `<span class="chip"><b style="background:${E.EVT[x.id].bad ? 'var(--red)' : 'var(--grn)'}"></b> ${E.EVT[x.id].n} · ${cd(x.until)}</span>`).join(' ')}</span></div>`;
+}
+function cmdPanel(pl) {
+  if (pl.moon) return '';
+  const slots = E.cmdSlots(st), used = E.cmdCount(st), C = pl.cmd;
+  const head = `<p class="dim">Slot comandanti: <b>${used}/${slots}</b> · ogni 6 achievement sbloccati danno un nuovo slot.</p>`;
+  if (C) {
+    const d = E.CMD[C.t], up = C.lv < E.CMD_MAX ? E.cmdCost(st, C.lv + 1) : null;
+    return `<div class="panel"><h2>Comandante</h2>${head}<p><b class="good">${d.n}</b> · livello ${C.lv}/${E.CMD_MAX}</p><p class="dim">${d.d}</p><div class="row">${up ? `<button class="btn sm" data-act="cmdup" ${E.canPay(pl, up) ? '' : 'disabled'}>Promuovi (${fmt(up[0])} / ${fmt(up[1])} / ${fmt(up[2])})</button>` : ''}<button class="btn sm red" data-act="cmddis">Congeda</button></div></div>`;
+  }
+  const c = E.cmdCost(st, 1), free = used < slots;
+  return `<div class="panel"><h2>Comandante</h2>${head}<p class="dim">Costo di assunzione: ${fmt(c[0])} metallo, ${fmt(c[1])} cristallo, ${fmt(c[2])} deuterio (cresce con il numero di comandanti).</p><div class="cards">${Object.keys(E.CMD).map(t => `<div class="card"><h3>${E.CMD[t].n}</h3><p class="dim">${E.CMD[t].d}</p><button class="btn sm" data-act="cmdhire" data-t="${t}" ${free && E.canPay(pl, c) ? '' : 'disabled'}>Assumi</button></div>`).join('')}</div></div>`;
+}
+function mktTab() {
+  const pl = P(); if (pl.moon) return '<div class="panel"><h2>Mercato</h2><p class="dim">Il mercante opera solo sui pianeti. Seleziona una colonia.</p></div>';
+  const T = ui.tr, fee = E.tradeFee(st), q = E.tradeQuote(st, T.give, T.get, T.amt), act = st.ev.act.filter(x => x.until > st.t);
+  const sel = (id, v) => `<select id="${id}" data-in="${id}">${['m', 'c', 'd'].map(k => `<option value="${k}" ${v === k ? 'selected' : ''}>${E.RN[k]}</option>`).join('')}</select>`;
+  const hist = st.ev.hist.slice(0, 10);
+  return `<div class="cols"><div class="panel"><h2>MERCANTE · ${esc(pl.name)}</h2>
+  <p class="dim">Scambia risorse tra tipi diversi. Valore relativo: 1 metallo = 0,63 cristallo = 0,33 deuterio. Commissione attuale: <b class="${fee < 0.1 ? 'good' : 'warn'}">${Math.round(fee * 100)}%</b>${fee < 0.1 ? ' (mercante di passaggio)' : ''}.</p>
+  <div class="row"><span class="dim">Cedi</span>${sel('trgive', T.give)}<input type="number" id="tramt" min="1" data-in="tramt" value="${T.amt}" style="width:110px" aria-label="Quantità"><span class="dim">e ricevi</span>${sel('trget', T.get)}</div>
+  <div class="row" style="margin:6px 0">${[25, 50, 100].map(p => `<button class="btn sm ghost" data-act="trpct" data-p="${p}">${p}%</button>`).join('')}<span class="dim">di ${E.RN[T.give].toLowerCase()} disponibile (${fmt(pl.res[T.give])})</span></div>
+  <p>Riceverai <b id="trq" class="good">${fmt(q)}</b> ${E.RN[T.get].toLowerCase()}.</p><button class="btn" data-act="trade">Scambia</button>
+  <p class="dim" style="margin-top:8px">Scambi effettuati: ${st.stats.trades || 0}</p></div>
+  <div class="stack"><div class="panel"><h2>EVENTI ATTIVI</h2>${act.length ? act.map(x => `<p><b class="${E.EVT[x.id].bad ? 'bad' : 'good'}">${E.EVT[x.id].n}</b> <span class="dim">· ${cd(x.until)}</span><br><span class="dim">${E.EVT[x.id].d}</span></p>`).join('') : '<p class="dim">Nessun evento in corso. Ogni 20-50 ore di gioco può succedere qualcosa: tempeste solari, boom minerari, mercanti, relitti, scoperte e segnali pirata.</p>'}</div>
+  <div class="panel"><h2>REGISTRO EVENTI</h2>${hist.length ? hist.map(h => `<p><span class="dim">${clock(h.t)}</span> ${esc(h.txt)}</p>`).join('') : '<p class="dim">Ancora nessun evento.</p>'}</div></div></div>`;
+}
+function campTab() {
+  const ci = E.campInfo(st), sc = E.score(st), bonus = Math.max(0, 30000 - Math.floor(st.t / 86400) * 150);
+  const cards = ci.gs.map(x => { const tot = x.killed + x.left, pct = x.lib ? 100 : tot ? x.killed / tot * 100 : 0; return `<div class="panel"><h2>Galassia ${x.g}</h2><div class="bar"><i style="width:${pct}%${x.lib ? ';background:var(--grn)' : ''}"></i></div><p>${x.lib ? `<b class="good">LIBERATA</b> <span class="dim">· giorno ${Math.floor(x.t / 86400) + 1}</span>` : `<b>${x.left}</b> avamposti rimasti · <b>${x.killed}</b> eradicati`}</p><p class="dim">${x.lib ? 'I pirati non torneranno qui.' : 'Quando l\'ultimo avamposto cade, la galassia è libera e i pirati smettono di rinascere.'}</p></div>`; }).join('');
+  return `<div class="panel"><h2>CAMPAGNA · LIBERA LA FRONTIERA</h2><p>Obiettivo: eradicare ogni avamposto pirata in tutte e ${E.NG} le galassie. Ogni galassia liberata dà un premio in risorse; liberarle tutte chiude la campagna con un punteggio finale. Gli avamposti eradicati rinascono solo con probabilità ${Math.round(E.RESPAWN_P * 100)}% e mai nelle galassie già libere.</p>
+  <div class="stats" style="grid-template-columns:repeat(3,1fr)"><span>Galassie libere <b>${ci.libCount}/${E.NG}</b></span><span>Punti <b>${fmt(sc)}</b></span><span>Bonus rapidità <b>${fmt(bonus)}</b></span></div>
+  ${ci.won != null ? `<p class="good" style="margin-top:8px"><b>VITTORIA al giorno ${Math.floor(ci.won / 86400) + 1}!</b> Punteggio finale <b>${fmt(ci.final)}</b>. Puoi continuare a giocare liberamente.</p>` : `<p class="dim" style="margin-top:8px">Punteggio finale = punti + bonus rapidità (30.000 meno 150 per ogni giorno di gioco trascorso).</p>`}</div>
+  <div class="cols">${cards}</div>`;
+}
+function lineChart(title, series, o) {
+  o = o || {}; const W = 320, Hh = 110, L = 40, B = 16, T = 8, R = 6, pts = st.hist; if (pts.length < 2) return `<div class="panel"><h2>${title}</h2><p class="dim">Servono più dati: lo storico si riempie col passare del tempo.</p></div>`;
+  const x0 = pts[0].t, x1 = pts[pts.length - 1].t, xs = t => L + (t - x0) / Math.max(1, x1 - x0) * (W - L - R);
+  let mx = 1; for (const s of series) for (const p of pts) mx = Math.max(mx, s.f(p)); const ys = v => Hh - B - v / mx * (Hh - B - T);
+  const grid = [0, .5, 1].map(f => `<line x1="${L}" x2="${W - R}" y1="${ys(mx * f)}" y2="${ys(mx * f)}" stroke="#303c60" stroke-width="1"/><text x="${L - 4}" y="${ys(mx * f) + 3}" text-anchor="end" font-size="9" fill="#95a2c3">${fmt(mx * f)}</text>`).join('');
+  const lines = series.map(s => `<polyline fill="none" stroke="${s.c}" stroke-width="1.6" points="${pts.map(p => xs(p.t).toFixed(1) + ',' + ys(s.f(p)).toFixed(1)).join(' ')}"/>`).join('');
+  const days = Math.floor(x1 / 86400) - Math.floor(x0 / 86400);
+  return `<div class="panel"><h2>${title}</h2><svg viewBox="0 0 ${W} ${Hh}" style="width:100%;height:auto;display:block" role="img" aria-label="${title}">${grid}${lines}<text x="${L}" y="${Hh - 3}" font-size="9" fill="#95a2c3">giorno ${Math.floor(x0 / 86400) + 1}</text><text x="${W - R}" y="${Hh - 3}" text-anchor="end" font-size="9" fill="#95a2c3">giorno ${Math.floor(x1 / 86400) + 1}${days ? '' : ''}</text></svg><div class="row" style="gap:10px;flex-wrap:wrap">${series.map(s => `<span class="dim"><i class="dot" style="background:${s.c}"></i> ${s.n}</span>`).join('')}</div></div>`;
+}
+function statsPanel() {
+  const S = st.stats;
+  return `<div class="cols">${lineChart('PRODUZIONE ORARIA', [{ n: 'Metallo', c: RC.m, f: p => p.rm }, { n: 'Cristallo', c: RC.c, f: p => p.rc }, { n: 'Deuterio', c: RC.d, f: p => p.rd }])}
+  ${lineChart('FORZE', [{ n: 'Flotta', c: '#f0953a', f: p => p.fl }, { n: 'Difese', c: '#c58cff', f: p => p.df }])}
+  ${lineChart('BOTTINO', [{ n: 'Conquistato', c: '#62d56e', f: p => p.li }, { n: 'Perso nei raid', c: '#ef5b55', f: p => p.lo }])}
+  ${lineChart('PERDITE', [{ n: 'Tue (valore)', c: '#ef5b55', f: p => p.lv }, { n: 'Pirati (valore)', c: '#f2c94c', f: p => p.kv }])}</div>
+  <div class="panel"><h2>CONTATORI</h2><div class="stats" style="grid-template-columns:repeat(4,1fr)"><span>Avamposti eradicati <b>${S.kills || 0}</b></span><span>Raid respinti <b>${S.raidsRepelled || 0}</b></span><span>Raid subiti <b>${S.raidsLost || 0}</b></span><span>Eventi <b>${S.events || 0}</b></span><span>Bottino <b>${fmt(S.lootIn || 0)}</b></span><span>Saccheggiato <b>${fmt(S.lootOut || 0)}</b></span><span>Scambi <b>${S.trades || 0}</b></span><span>Costruzioni <b>${S.built || 0}</b></span></div></div>`;
+}
 function empTab() {
   const t = E.empireTotals(st), ef = E.empireFactor(st);
   return `<div class="cols"><div class="panel"><h2>STATO DELL'IMPERO</h2><div class="stats" style="grid-template-columns:repeat(2,1fr)"><span>Colonie <b>${E.colonyCount(st)}</b></span><span>Lune <b>${st.planets.filter(p => p.moon).length}</b></span><span>Punti <b>${fmt(E.score(st))}</b></span><span>Efficienza <b class="${ef < 1 ? 'warn' : 'good'}">${Math.round(ef * 100)}%</b></span><span>Astrofisica <b>${st.tech.tas || 0}</b></span><span>Avamposti eradicati <b class="good">${st.stats.kills}</b></span><span>Raid respinti <b class="good">${st.stats.raidsRepelled}</b></span><span>Raid subiti <b class="bad">${st.stats.raidsLost}</b></span><span>Pirati noti <b>${Object.keys(st.outposts).length}</b></span><span>Livello pirati max <b>${E.pirateCap(st)}</b></span></div>
@@ -366,11 +429,11 @@ function empTab() {
   <div class="panel"><h2>TOTALI</h2><div class="prod">${RES.map(k => `<span><i class="dot ${k}"></i> ${E.RN[k]}</span><b style="font-weight:700">${fmt(t.res[k])}</b><span>${t.rate[k] >= 0 ? '+' : ''}${fmt(t.rate[k])}/h</span>`).join('')}</div><p>Navi: ${shipList(t.fleet)}</p><p>Difese: ${shipList(t.def)}</p>
   <div class="row" style="margin-bottom:6px"><span class="dim">Edificio:</span><select id="mass-sel" data-in="masssel">${Object.keys(E.BLD).filter(id => !E.MOON_ONLY[id]).map(id => `<option value="${id}" ${ui.massSel === id ? 'selected' : ''}>${E.BLD[id].n}</option>`).join('')}</select><button class="btn sm" data-act="massgo">+1 livello ovunque</button><span class="dim">oppure fino a liv</span><input type="number" id="mass-lvl" min="1" max="60" data-in="masslvl" value="${ui.massLvl}" style="width:64px" aria-label="Livello"><button class="btn sm" data-act="massto">Porta a livello</button></div>
   <div class="row"><span class="dim">Unità:</span><select id="mass-u" data-in="massusel">${[...E.YARD_IDS.filter(id => id !== 'n_dst'), ...E.DEF_IDS].map(id => `<option value="${id}" ${ui.massU === id ? 'selected' : ''}>${E.nameOf(id)}</option>`).join('')}</select><input type="number" id="mass-q" min="1" max="5000" data-in="massq" value="${ui.massQ}" style="width:80px" aria-label="Quantità"><button class="btn sm" data-act="massunit">Costruisci su tutte</button></div></div></div>
-  <div class="panel"><h2>COLONIE</h2><div class="tw"><table><tr><th></th><th>NOME</th><th>COORD.</th><th>METALLO</th><th>CRISTALLO</th><th>DEUTERIO</th><th>CODE</th><th>FORZE</th><th></th></tr>${st.planets.map(p => { const r = p._r || E.rates(st, p); return `<tr><td>${plimg(p.kind, p.v || 0, 28)}</td><td>${esc(p.name)}${p.moon ? ' <span class="dim">(luna)</span>' : ''}</td><td>${p.g}:${p.s}:${p.p}</td><td>${fmt(p.res.m)} <span class="dim">+${fmt(r.ph.m)}</span></td><td>${fmt(p.res.c)} <span class="dim">+${fmt(r.ph.c)}</span></td><td>${fmt(p.res.d)} <span class="dim">${r.ph.d >= 0 ? '+' : ''}${fmt(r.ph.d)}</span></td><td>${p.bq.length}E ${p.sq.length}C</td><td>${fmt(E.valueOf(p.fleet))} / ${fmt(E.valueOf(p.def))}</td><td><button class="btn sm ghost" data-act="sel" data-id="${p.id}" data-go="over">APRI</button></td></tr>`; }).join('')}</table></div></div>`;
+  <div class="panel"><h2>COLONIE</h2><div class="tw"><table><tr><th></th><th>NOME</th><th>COORD.</th><th>METALLO</th><th>CRISTALLO</th><th>DEUTERIO</th><th>CODE</th><th>FORZE</th><th></th></tr>${st.planets.map(p => { const r = p._r || E.rates(st, p); return `<tr><td>${plimg(p.kind, p.v || 0, 28)}</td><td>${esc(p.name)}${p.moon ? ' <span class="dim">(luna)</span>' : ''}</td><td>${p.g}:${p.s}:${p.p}</td><td>${fmt(p.res.m)} <span class="dim">+${fmt(r.ph.m)}</span></td><td>${fmt(p.res.c)} <span class="dim">+${fmt(r.ph.c)}</span></td><td>${fmt(p.res.d)} <span class="dim">${r.ph.d >= 0 ? '+' : ''}${fmt(r.ph.d)}</span></td><td>${p.bq.length}E ${p.sq.length}C</td><td>${fmt(E.valueOf(p.fleet))} / ${fmt(E.valueOf(p.def))}</td><td><button class="btn sm ghost" data-act="sel" data-id="${p.id}" data-go="over">APRI</button></td></tr>`; }).join('')}</table></div></div>` + statsPanel();
 }
 
 /* ---------- render ---------- */
-const TAB_FN = { ach: achTab, thr: thrTab, over: overTab, build: buildTab, res: resTab, yard: () => unitTab(E.YARD_IDS, 'CANTIERE SPAZIALE'), def: () => unitTab(E.DEF_IDS, 'DIFESE PLANETARIE'), fleet: fleetTab, map: mapTab, rep: repTab, emp: empTab };
+const TAB_FN = { mkt: mktTab, camp: campTab, ach: achTab, thr: thrTab, over: overTab, build: buildTab, res: resTab, yard: () => unitTab(E.YARD_IDS, 'CANTIERE SPAZIALE'), def: () => unitTab(E.DEF_IDS, 'DIFESE PLANETARIE'), fleet: fleetTab, map: mapTab, rep: repTab, emp: empTab };
 function renderMain() {
   const a = document.activeElement, id = a && a.id, ss = a && a.selectionStart;
   if (ui.tab === 'rep') ui.seen = st.reports.length ? st.reports[0].id : ui.seen;
@@ -399,6 +462,9 @@ const HELP = `<h2>COME SI GIOCA</h2>
 <p><b class="bad">Pirati.</b> Sui pianeti non colonizzati ci sono avamposti pirata (rossi sulla mappa). Periodicamente lanciano raid contro le tue colonie nel loro raggio, con avviso in alto. Difenditi con difese e flotta. Per eliminarli spia l'avamposto, simula lo scontro e attaccalo: l'avamposto sparisce, ricevi bottino e taglia, e il pianeta torna libero. Col tempo ne compaiono altri, più forti quanto più cresci.</p>
 <p><b class="good">Lune.</b> Con la Tecnologia iperspaziale puoi costruire una luna accanto a un pianeta (5M metallo, 1,5M cristallo, 100K deuterio). Sulla luna: Base lunare (campi), Falange sensoriale (spia gli avamposti vicini), Portale iperspaziale (salto istantaneo tra lune). Le lune non producono e non subiscono raid.</p>
 <p><b class="good">Detriti e riciclaggio.</b> Le battaglie lasciano un campo di detriti: invia Riciclatrici (missione Riciclaggio) per raccoglierlo. I Satelliti solari producono energia ma restano vulnerabili. La Fabbrica di naniti dimezza i tempi di costruzione per livello.</p>
+<p><b class="good">Eventi e mercato.</b> Ogni 20-50 ore di gioco può capitare un evento (tempesta solare, boom minerario, asteroide, relitto, scoperta, mercante, segnale pirata). Nel Mercato scambi risorse con una commissione del 20% (5% con il mercante di passaggio).</p>
+<p><b class="good">Comandanti.</b> Un comandante per colonia (Ingegnere, Ammiraglio, Intendente, Scienziato, Capocantiere), fino a livello 3. Gli slot si sbloccano con gli achievement.</p>
+<p><b class="good">Campagna.</b> Elimina tutti gli avamposti di una galassia per liberarla; liberale tutte per vincere e ottenere il punteggio finale.</p>
 <p><b class="good">Difesa di sistema.</b> Ricerca costosa (1,5M metallo, 3M cristallo, 1,5M deuterio, livello unico). Quando in un sistema ogni pianeta è tuo, navi e difese che difendono lì hanno +100% ad attacco, scudi e struttura. Una posizione libera o un avamposto pirata annulla il bonus.</p>
 <p><b class="good">Pirati diversi.</b> Razziatori (equilibrati), Predoni di deuterio (più deboli ma raid frequenti che rubano soprattutto carburante) e Fortezze (molto forti, bottino doppio e taglia tripla).</p>
 <p><b class="good">Achievement.</b> 50 traguardi in quattro categorie (bronzo, argento, oro, platino). Ogni achievement dà un premio in risorse da riscuotere sulla colonia selezionata. La barra mostra il grado: Bronzo a 12 sbloccati, Argento a 25, Oro a 38, Platino a 50.</p>
@@ -445,6 +511,11 @@ function act(a, d, el) {
     case 'mpos': ui.mapP = ui.mapP === +d.p ? 0 : +d.p; return renderMain();
     case 'achone': { const r = E.achClaim(st, pl.id, d.id); if (!r.ok) toast(r.err, 1); else toast('Premio riscosso su ' + pl.name); return renderAll(); }
     case 'achall': { const r = E.achClaim(st, pl.id); if (!r.ok) toast(r.err, 1); else toast(`${r.n} premi riscossi su ${pl.name}`); return renderAll(); }
+    case 'cmdhire': r = E.cmdHire(st, pl.id, d.t); if (!r.ok) toast(r.err, 1); else toast(E.CMD[d.t].n + ' assunto'); return renderAll();
+    case 'cmdup': r = E.cmdPromote(st, pl.id); if (!r.ok) toast(r.err, 1); else toast('Comandante promosso'); return renderAll();
+    case 'cmddis': E.cmdDismiss(st, pl.id); toast('Comandante congedato'); return renderAll();
+    case 'trpct': ui.tr.amt = Math.max(1, Math.floor(pl.res[ui.tr.give] * (+d.p) / 100)); return renderMain();
+    case 'trade': r = E.trade(st, pl.id, ui.tr.give, ui.tr.get, ui.tr.amt); if (!r.ok) toast(r.err, 1); else toast(`Scambio concluso: +${fmt(r.got)} ${E.RN[ui.tr.get].toLowerCase()}`); return renderAll();
     case 'achf': ui.achF = d.f; return renderMain();
     case 'repf': ui.repF = d.f; return renderMain();
     case 'repall': { const ids = st.reports.filter(r => ui.repF === 'all' || r.kind === ui.repF).map(r => r.id), anyClosed = ids.some(i => !ui.open[i]); for (const i of ids) ui.open[i] = anyClosed; return renderMain(); }
@@ -476,6 +547,7 @@ document.addEventListener('input', e => {
   else if (k === 'ft') { F[t.dataset.k] = Math.floor(+t.value) || 1; updFleetSummary(); }
   else if (k === 'fcargo') { F.cargo[t.dataset.k] = Math.max(0, Math.floor(+t.value) || 0); updFleetSummary(); }
   else if (k === 'rename') { pl.name = t.value.slice(0, 22) || pl.name; renderSide(); }
+  else if (k === 'tramt') { ui.tr.amt = Math.max(1, Math.floor(+t.value) || 1); const q = $('#trq'); if (q) q.textContent = fmt(E.tradeQuote(st, ui.tr.give, ui.tr.get, ui.tr.amt)); }
 });
 document.addEventListener('change', e => {
   const t = e.target, k = t.dataset && t.dataset.in; if (!k) return;
@@ -488,6 +560,7 @@ document.addEventListener('change', e => {
   else if (k === 'masslvl') ui.massLvl = Math.max(1, Math.min(60, Math.floor(+t.value) || 1));
   else if (k === 'massq') ui.massQ = Math.max(1, Math.min(5000, Math.floor(+t.value) || 1));
   else if (k === 'massusel') ui.massU = t.value;
+  else if (k === 'trgive' || k === 'trget') { ui.tr[k === 'trgive' ? 'give' : 'get'] = t.value; if (ui.tr.give === ui.tr.get) { const o = ['m', 'c', 'd'].find(x => x !== t.value); ui.tr[k === 'trgive' ? 'get' : 'give'] = o; } renderMain(); }
   else if (k === 'rename') renderAll();
   if (t.tagName === 'SELECT') t.blur();
   if (k === 'ft') { const ts = E.tileState(st, F.g, F.s, F.p); const want = F.type === 'recycle' && st.debris[E.key(F.g, F.s, F.p)] ? 'recycle' : ts === 'pirate' ? (F.type === 'spy' ? 'spy' : 'attack') : ts === 'free' ? 'colonize' : ts === 'own' ? (F.type === 'deploy' ? 'deploy' : 'transport') : F.type; if (want !== F.type) { F.type = want; renderMain(); } }
@@ -525,7 +598,7 @@ function frame() {
   renderHud();
   if (st.ver !== lastVer) { renderAlerts(); renderSide(); renderTabs(); renderLog(); maybeMain(); lastVer = st.ver; }
   tickDyn();
-  if (now - achAt > 1000) { achAt = now; checkAch(); }
+  if (now - achAt > 1000) { achAt = now; checkAch(); checkNews(); }
   if (now - saveAt > 8000) { saveAt = now; save(); }
 }
 document.addEventListener('pointerdown', () => { pressing = true; });

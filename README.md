@@ -52,11 +52,22 @@ python3 build.py
 
 ## Contenuti coperti
 
-- **Edifici**: miniere (metallo, cristallo, deuterio), Centrale solare, Centrale a fusione, Satelliti solari, Fabbrica dei robot, Cantiere navale, Laboratorio di ricerca, Depositi, Fabbrica di naniti, Base lunare, Falange sensoriale, Portale iperspaziale.
+- **Edifici**: Terraformer (+5 campi per livello), miniere (metallo, cristallo, deuterio), Centrale solare, Centrale a fusione, Satelliti solari, Fabbrica dei robot, Cantiere navale, Laboratorio di ricerca, Depositi, Fabbrica di naniti, Base lunare, Falange sensoriale, Portale iperspaziale.
 - **Ricerche**: Energetica, Laser, Ionica, Iperspaziale, Plasma, Spionaggio, Computer, Astrofisica, Rete di ricerca intergalattica, Motori (combustione, impulso, iperspazio), Armi, Scudi, Corazze.
 - **Navi**: Cargo piccolo e grande, Caccia leggero e pesante, Incrociatore, Nave da battaglia, Incrociatore da battaglia, Bombardiere, Corazzata, Morte Nera, Riciclatrice, Sonda spia, Colonizzatrice.
 - **Difese**: Lanciamissili, Laser leggero e pesante, Cannone Gauss, Cannone ionico, Lanciaplasma, Cupola scudo piccola e grande.
 - **Flotte**: attacco, schieramento, trasporto, riciclaggio, spionaggio, colonizzazione.
+
+## Funzioni di gioco aggiuntive
+
+- **Eventi casuali** (ogni 20-50 ore di gioco): tempesta solare, boom minerario, mercante di passaggio, asteroide ricco, relitto, scoperta scientifica, segnale pirata.
+- **Mercato**: scambio di risorse con commissione del 20% (5% durante la visita del mercante).
+- **Comandanti**: uno per colonia (Ingegnere, Ammiraglio, Intendente, Scienziato, Capocantiere), livelli 1-3; gli slot crescono con gli achievement (1 ogni 6).
+- **Campagna**: eradica tutti gli avamposti di una galassia per liberarla (premio in risorse e niente più rinascite); liberale tutte per vincere. Punteggio finale = punti + bonus rapidità.
+- **Statistiche**: grafici di produzione, forze, bottino e perdite nella scheda Impero.
+- **Difesa di sistema**: ricerca a livello unico, +100% a navi e difese dove tutti i pianeti del sistema sono tuoi.
+
+Parametri di bilanciamento dei pirati: oggetto `TUNE` in `src/engine.js` (tetto di livello, frequenza dei raid, crescita dei livelli), tarati con `tests/sim.js`.
 
 ## Test del motore
 
@@ -65,6 +76,8 @@ Servono solo Node.js (nessuna dipendenza).
 ```
 node tests/scenario.js                  # spia, attacco, colonizzazione, trasporto, determinismo, catch-up di 30 giorni
 node tests/bot.js 7 1500 full 12        # partita automatica: seed, ore di gioco, modalità, colonie massime
+node tests/sim.js 7 12000 14            # giocatore-bot completo: economia, colonie, comandanti, mercato, attacchi, campagna
+TUNE='{"capMax":20}' node tests/sim.js  # prova di altri parametri di bilanciamento
 ```
 
 ```
