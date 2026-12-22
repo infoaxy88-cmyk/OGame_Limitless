@@ -141,7 +141,7 @@ function moonPanel(pl) {
   <div class="row"><span class="tm">${dur(i.time)}</span><button class="btn" data-act="moon" ${dyn ? `data-cb="${i.cost.join(',')}"` : ''} ${i.ok ? '' : 'disabled'}>Costruisci luna</button></div></div>`;
 }
 function moonOverTab(pl) {
-  const used = Object.values(pl.b).reduce((a, b) => a + b, 0), par = E.planetById(st, pl.parent), hn = hint();
+  const used = E.usedFields(pl), par = E.planetById(st, pl.parent), hn = hint();
   const rs = RES.map(k => `<span><i class="dot ${k}"></i> ${E.RN[k]}</span><b style="font-weight:700">${fmt(pl.res[k])}</b><span class="dim">max ${fmt(E.capOf(pl, k))}</span>`).join('');
   let ph = '';
   if (pl.b.ph > 0) {
@@ -166,7 +166,7 @@ function sysDefPanel(pl) {
 }
 function overTab() {
   const pl = P(); if (pl.moon) return moonOverTab(pl);
-  const r = pl._r || E.rates(st, pl), used = Object.values(pl.b).reduce((a, b) => a + b, 0), ef = E.empireFactor(st), hn = hint();
+  const r = pl._r || E.rates(st, pl), used = E.usedFields(pl), ef = E.empireFactor(st), hn = hint();
   const th = E.threats(st, pl).sort((a, b) => dist2(pl, a) - dist2(pl, b));
   const row = (k, nm) => { const cap = E.capOf(pl, k), f = pl.res[k] / cap; return `<span><i class="dot ${k}"></i> ${nm}</span><div class="bar ${f >= 1 ? 'full' : f > .9 ? 'hi' : ''}"><i style="width:${Math.min(100, f * 100)}%"></i></div><span>${sg(r.ph[k])}/h</span>`; };
   return `<div class="hint">${ico('star', 2)}<span><b>${hn.lab}</b>${esc(hn.txt)}</span></div>

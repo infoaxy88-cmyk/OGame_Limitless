@@ -195,6 +195,7 @@ const BLD = {
   sc: { n: 'Magazzino cristallo', b: [1000, 500, 0], f: 2, d: 'Aumenta la capacità di cristallo.' },
   sd: { n: 'Serbatoio deuterio', b: [1000, 1000, 0], f: 2, d: 'Aumenta la capacità di deuterio.' },
   bn: { n: 'Fabbrica di naniti', b: [1000000, 500000, 100000], f: 2, d: 'Ogni livello dimezza i tempi di costruzione di edifici, navi e difese del pianeta.', req: { br: 10, tcm: 10 } },
+  bt: { n: 'Terraformer', b: [0, 50000, 100000], f: 2, d: 'Solo pianeti. Ogni livello aggiunge 5 campi edificabili e non occupa un campo.', req: { bn: 1, ten: 12 } },
   lb: { n: 'Base lunare', b: [20000, 40000, 20000], f: 2, d: 'Solo lune. Ogni livello aggiunge 3 campi alla luna.' },
   ph: { n: 'Falange sensoriale', b: [20000, 40000, 20000], f: 2, d: 'Solo lune. Scansiona gli avamposti pirata entro (livello² − 1) sistemi. Ogni scansione costa 5.000 deuterio.', req: { lb: 1 } },
   jg: { n: 'Portale iperspaziale', b: [2000000, 4000000, 2000000], f: 2, d: 'Solo lune. Sposta una flotta all\'istante verso un\'altra luna con portale. Poi si ricarica per circa un\'ora.', req: { lb: 1, thy: 7 } },
@@ -275,7 +276,8 @@ const planetById = (st, id) => st.planets.find(p => p.id === id);
 function planetAt(st, g, s, p, moon) { return st.planets.find(x => x.g === g && x.s === s && x.p === p && !!x.moon === !!moon); }
 const moonOf = (st, pid) => st.planets.find(x => x.moon && x.parent === pid);
 const colonyCount = st => st.planets.filter(p => !p.moon).length;
-const fieldsOf = pl => pl.moon ? 1 + 3 * (pl.b.lb || 0) : pl.fields;
+const fieldsOf = pl => pl.moon ? 1 + 3 * (pl.b.lb || 0) : pl.fields + 5 * (pl.b.bt || 0);
+const usedFields = pl => sum(Object.entries(pl.b).filter(e => e[0] !== 'bt').map(e => e[1])) + pl.bq.filter(x => x.id !== 'moon' && x.id !== 'bt').length;
 const satEnergy = pl => Math.max(1, Math.floor((pl.temp + 140) / 6));
 function log(st, txt, cls) { st.log.unshift({ t: st.t, txt, cls: cls || '' }); if (st.log.length > 200) st.log.length = 200; st.ver++; }
 function addReport(st, r) { r.id = st.nid++; r.t = st.t; st.reports.unshift(r); if (st.reports.length > 80) st.reports.length = 80; st.ver++; return r; }
@@ -443,11 +445,11 @@ const buildAllowed = (pl, id) => pl.moon ? MOON_B.has(id) : !MOON_ONLY.has(id);
 function buildInfo(st, pl, id) {
   const def = BLD[id], q = pl.bq.filter(x => x.id === id).length, lvl = (pl.b[id] || 0) + q;
   const cost = scaleCost(def.b, def.f, lvl);
-  const used = sum(Object.values(pl.b)) + pl.bq.filter(x => x.id !== 'moon').length;
+  const used = usedFields(pl);
   let why = '';
   if (!buildAllowed(pl, id)) why = pl.moon ? 'Non costruibile sulla luna' : 'Solo sulle lune';
   else if (pl.bq.length >= 8) why = 'Coda piena';
-  else if (used >= fieldsOf(pl) && id !== 'lb') why = pl.moon ? 'Luna piena: serve la Base lunare' : 'Pianeta pieno';
+  else if (used >= fieldsOf(pl) && id !== 'lb' && id !== 'bt') why = pl.moon ? 'Luna piena: serve la Base lunare' : 'Pianeta pieno';
   else if (!reqOk(st, pl, def.req)) why = 'Requisiti mancanti';
   else if (!canPay(pl, cost)) why = 'Risorse insufficienti';
   return { lvl, cost, time: buildSeconds(pl, cost), ok: !why, why, used };
@@ -1048,7 +1050,7 @@ function empireTotals(st) {
 
 const api = {
   H, NG, NS, NP, RES, RN, BLD, TECH, SHIP, DEF, UNITS, SHIP_IDS, DEF_IDS, nameOf, newGame, advance, worldAt, tileState, dist, key,
-  planetById, planetAt, moonOf, colonyCount, fieldsOf, satEnergy, labPower, SAT, SAT_IDS, YARD_IDS, MOON, MOON_B, MOON_ONLY, DRIVE_BONUS, PHALANX_COST, buildAllowed, moonInfo, buildMoon, phalanxScan, phalanxRange, jumpFleet, jgCooldown, rates, energyInfo, solarNeeded, energyUse, energyGen, fusionDeut, capOf, empireFactor, labLevel, buildInfo, enqueueBuild, cancelBuild, systemInfo, defenseMul, ACH, ACH_RANKS, ACH_REWARD, achReward, achClaim, achStatus, achCheck, massBuild, massBuildTo, massUnit, OTYPE, baseOf, researchInfo, enqueueResearch, cancelResearch,
+  planetById, planetAt, moonOf, colonyCount, fieldsOf, usedFields, satEnergy, labPower, SAT, SAT_IDS, YARD_IDS, MOON, MOON_B, MOON_ONLY, DRIVE_BONUS, PHALANX_COST, buildAllowed, moonInfo, buildMoon, phalanxScan, phalanxRange, jumpFleet, jgCooldown, rates, energyInfo, solarNeeded, energyUse, energyGen, fusionDeut, capOf, empireFactor, labLevel, buildInfo, enqueueBuild, cancelBuild, systemInfo, defenseMul, ACH, ACH_RANKS, ACH_REWARD, achReward, achClaim, achStatus, achCheck, massBuild, massBuildTo, massUnit, OTYPE, baseOf, researchInfo, enqueueResearch, cancelResearch,
   unitInfo, unitCost, maxAffordable, enqueueUnit, cancelUnit, flightInfo, sendFleet, recall, maxSlots, usedSlots, shipSpeed, capacity,
   pirateBase, pirateCap, reachOf, threats, empireTotals, score, reqList, battle, canPay, valueOf,
 };
@@ -1250,6 +1252,7 @@ Object.assign(DRAW, {
   sm(x) { rr(x, 6, 56, 52, 6, COL.dk); for (const [cx, w] of [[18, 20], [46, 20]]) { rr(x, cx - w / 2, 22, w, 34, COL.st); x.beginPath(); x.ellipse(cx, 22, w / 2, 5, 0, 0, 7); x.fillStyle = lgrad(x, cx - 10, 17, cx + 10, 27, COL.wh); x.fill(); x.lineWidth = 1.6; x.strokeStyle = INK; x.stroke(); ln(x, [[cx - w / 2, 36], [cx + w / 2, 36]], 'rgba(10,16,48,.5)', 1); ln(x, [[cx - w / 2, 46], [cx + w / 2, 46]], 'rgba(10,16,48,.5)', 1); } rr(x, 14, 38, 8, 6, COL.or, { lw: 1 }); rr(x, 42, 28, 8, 6, COL.or, { lw: 1 }); for (const cx of [18, 46]) dots(x, [[cx, 14]], '#c9d4e8', 4); dots(x, [[20, 12], [44, 12], [16, 15], [48, 15]], '#9fb0cc', 3); },
   sc(x) { rr(x, 6, 56, 52, 6, COL.dk); for (const cx of [18, 46]) { rr(x, cx - 10, 24, 20, 32, COL.cy); x.beginPath(); x.ellipse(cx, 24, 10, 5, 0, 0, 7); x.fillStyle = lgrad(x, cx - 10, 19, cx + 10, 29, COL.wh); x.fill(); x.lineWidth = 1.6; x.strokeStyle = INK; x.stroke(); ln(x, [[cx - 10, 38], [cx + 10, 38]], 'rgba(10,16,48,.5)', 1); } sh(x, [[14, 22], [18, 6], [22, 22]], COL.bl, { lw: 1.2 }); sh(x, [[42, 22], [46, 8], [50, 22]], COL.bl, { lw: 1.2 }); sh(x, [[30, 56], [32, 42], [34, 56]], COL.pu, { lw: 1 }); },
   sd(x) { rr(x, 6, 58, 52, 4, COL.dk); circ(x, 20, 38, 15, COL.gr); circ(x, 46, 42, 12, COL.gr); x.beginPath(); x.ellipse(20, 38, 15, 4, 0, 0, 7); x.strokeStyle = 'rgba(10,16,48,.5)'; x.lineWidth = 1; x.stroke(); x.beginPath(); x.ellipse(46, 42, 12, 3.4, 0, 0, 7); x.stroke(); ln(x, [[20, 23], [20, 14], [34, 14]], INK, 3); ln(x, [[20, 23], [20, 14], [34, 14]], COL.st[1], 1.6); ln(x, [[34, 14], [34, 30]], INK, 3); ln(x, [[34, 14], [34, 30]], COL.st[1], 1.6); path(x, [[46, 20], [50, 27], [46, 31], [42, 27]]); x.fillStyle = 'rgba(210,255,225,.9)'; x.fill(); x.strokeStyle = INK; x.lineWidth = 1; x.stroke(); rr(x, 14, 50, 12, 8, COL.dk, { lw: 1.2 }); },
+  bt(x) { glow(x, 32, 34, 30, 'rgba(90,255,160,A)', .35); circ(x, 32, 34, 18, ['#9ad8ff', '#2f7fc8', '#0c2a55'], { lw: 1.4 }); x.save(); x.beginPath(); x.arc(32, 34, 17, 0, 7); x.clip(); ell(x, 26, 30, 9, 6, ['#9cf08a', '#3fae4a', '#1c6a2c'], { lw: 0 }); ell(x, 40, 40, 8, 5, ['#9cf08a', '#3fae4a', '#1c6a2c'], { lw: 0 }); x.restore(); x.strokeStyle = 'rgba(255,255,255,.55)'; x.lineWidth = 1; for (const r of [22, 26]) { x.beginPath(); x.ellipse(32, 34, r, r * .32, -.5, 0, 7); x.stroke(); } for (const [a, b] of [[10, 12], [54, 14], [8, 52], [56, 54]]) { ln(x, [[a, b], [a < 32 ? a + 9 : a - 9, b < 32 ? b + 9 : b - 9]], '#ffd24a', 1.6); } dots(x, [[10, 12], [54, 14], [8, 52], [56, 54]], '#fff2a0', 2); },
   bn(x) { for (let i = 0; i < 12; i++) { const a = i * 0.9, r = 6 + (i % 4) * 5, cx = 32 + Math.cos(a) * r * 1.6, cy = 32 + Math.sin(a) * r * 1.6; if (cx < 6 || cx > 58 || cy < 6 || cy > 58) continue; glow(x, cx, cy, 9, 'rgba(90,255,200,A)', .35); } const hex = (cx, cy, r, c) => { path(x, [0, 1, 2, 3, 4, 5].map(k => [cx + Math.cos(k * Math.PI / 3 + Math.PI / 6) * r, cy + Math.sin(k * Math.PI / 3 + Math.PI / 6) * r])); x.fillStyle = lgrad(x, cx - r, cy - r, cx + r, cy + r, c); x.fill(); x.lineWidth = 1.4; x.strokeStyle = INK; x.stroke(); }; hex(32, 32, 13, COL.gr); hex(32, 32, 7, ['#ffffff', '#9affd0', '#1fa070']); hex(15, 22, 7, COL.cy); hex(49, 22, 7, COL.cy); hex(15, 44, 7, COL.cy); hex(49, 44, 7, COL.cy); hex(32, 10, 5, COL.bl); hex(32, 54, 5, COL.bl); dots(x, [[8, 10], [56, 12], [6, 32], [58, 34], [10, 56], [54, 56]], '#7dffd0', 1.6); },
   lb(x) { x.beginPath(); x.ellipse(32, 64, 44, 18, 0, 0, 7); x.fillStyle = lgrad(x, 0, 46, 64, 64, COL.rk); x.fill(); x.lineWidth = 1.6; x.strokeStyle = INK; x.stroke(); dots(x, [[10, 56], [54, 54]], 'rgba(10,10,10,.35)', 3.4); rr(x, 14, 34, 36, 18, COL.st); x.beginPath(); x.ellipse(32, 34, 16, 14, 0, Math.PI, 0); x.closePath(); x.fillStyle = lgrad(x, 16, 20, 48, 34, ['rgba(215,250,255,.95)', 'rgba(70,195,240,.75)', 'rgba(30,110,190,.7)']); x.fill(); x.lineWidth = 1.6; x.strokeStyle = INK; x.stroke(); rr(x, 28, 40, 8, 12, COL.dk, { lw: 1.2 }); dots(x, [[20, 42], [44, 42]], '#ffe27a', 2); ln(x, [[54, 46], [54, 30]], INK, 1.6); sh(x, [[54, 30], [62, 28], [58, 36]], COL.rd, { lw: 1 }); ln(x, [[10, 46], [10, 36]], INK, 1.4); circ(x, 10, 35, 2.4, COL.yl, { lw: 1 }); },
   ph(x) { rr(x, 6, 56, 52, 6, COL.dk); sh(x, [[26, 56], [38, 56], [35, 36], [29, 36]], COL.st); x.save(); x.translate(32, 30); x.rotate(-0.5); x.beginPath(); x.ellipse(0, 0, 24, 9, 0, 0, 7); x.fillStyle = lgrad(x, -24, -9, 24, 9, COL.st); x.fill(); x.lineWidth = 1.6; x.strokeStyle = INK; x.stroke(); x.beginPath(); x.ellipse(0, 0, 15, 5, 0, 0, 7); x.fillStyle = COL.dk[1]; x.fill(); ln(x, [[0, 0], [0, -22]], INK, 2); circ(x, 0, -23, 2.6, COL.rd, { lw: 1 }); x.restore(); for (const r of [8, 13, 18]) { x.beginPath(); x.arc(50, 10, r, Math.PI * 0.5, Math.PI * 1.0); x.strokeStyle = 'rgba(110,235,255,' + (0.95 - r * 0.03) + ')'; x.lineWidth = 2; x.stroke(); } },
@@ -1521,7 +1524,7 @@ function moonPanel(pl) {
   <div class="row"><span class="tm">${dur(i.time)}</span><button class="btn" data-act="moon" ${dyn ? `data-cb="${i.cost.join(',')}"` : ''} ${i.ok ? '' : 'disabled'}>Costruisci luna</button></div></div>`;
 }
 function moonOverTab(pl) {
-  const used = Object.values(pl.b).reduce((a, b) => a + b, 0), par = E.planetById(st, pl.parent), hn = hint();
+  const used = E.usedFields(pl), par = E.planetById(st, pl.parent), hn = hint();
   const rs = RES.map(k => `<span><i class="dot ${k}"></i> ${E.RN[k]}</span><b style="font-weight:700">${fmt(pl.res[k])}</b><span class="dim">max ${fmt(E.capOf(pl, k))}</span>`).join('');
   let ph = '';
   if (pl.b.ph > 0) {
@@ -1546,7 +1549,7 @@ function sysDefPanel(pl) {
 }
 function overTab() {
   const pl = P(); if (pl.moon) return moonOverTab(pl);
-  const r = pl._r || E.rates(st, pl), used = Object.values(pl.b).reduce((a, b) => a + b, 0), ef = E.empireFactor(st), hn = hint();
+  const r = pl._r || E.rates(st, pl), used = E.usedFields(pl), ef = E.empireFactor(st), hn = hint();
   const th = E.threats(st, pl).sort((a, b) => dist2(pl, a) - dist2(pl, b));
   const row = (k, nm) => { const cap = E.capOf(pl, k), f = pl.res[k] / cap; return `<span><i class="dot ${k}"></i> ${nm}</span><div class="bar ${f >= 1 ? 'full' : f > .9 ? 'hi' : ''}"><i style="width:${Math.min(100, f * 100)}%"></i></div><span>${sg(r.ph[k])}/h</span>`; };
   return `<div class="hint">${ico('star', 2)}<span><b>${hn.lab}</b>${esc(hn.txt)}</span></div>

@@ -19,6 +19,7 @@ const BLD = {
   sc: { n: 'Magazzino cristallo', b: [1000, 500, 0], f: 2, d: 'Aumenta la capacità di cristallo.' },
   sd: { n: 'Serbatoio deuterio', b: [1000, 1000, 0], f: 2, d: 'Aumenta la capacità di deuterio.' },
   bn: { n: 'Fabbrica di naniti', b: [1000000, 500000, 100000], f: 2, d: 'Ogni livello dimezza i tempi di costruzione di edifici, navi e difese del pianeta.', req: { br: 10, tcm: 10 } },
+  bt: { n: 'Terraformer', b: [0, 50000, 100000], f: 2, d: 'Solo pianeti. Ogni livello aggiunge 5 campi edificabili e non occupa un campo.', req: { bn: 1, ten: 12 } },
   lb: { n: 'Base lunare', b: [20000, 40000, 20000], f: 2, d: 'Solo lune. Ogni livello aggiunge 3 campi alla luna.' },
   ph: { n: 'Falange sensoriale', b: [20000, 40000, 20000], f: 2, d: 'Solo lune. Scansiona gli avamposti pirata entro (livello² − 1) sistemi. Ogni scansione costa 5.000 deuterio.', req: { lb: 1 } },
   jg: { n: 'Portale iperspaziale', b: [2000000, 4000000, 2000000], f: 2, d: 'Solo lune. Sposta una flotta all\'istante verso un\'altra luna con portale. Poi si ricarica per circa un\'ora.', req: { lb: 1, thy: 7 } },
@@ -99,7 +100,8 @@ const planetById = (st, id) => st.planets.find(p => p.id === id);
 function planetAt(st, g, s, p, moon) { return st.planets.find(x => x.g === g && x.s === s && x.p === p && !!x.moon === !!moon); }
 const moonOf = (st, pid) => st.planets.find(x => x.moon && x.parent === pid);
 const colonyCount = st => st.planets.filter(p => !p.moon).length;
-const fieldsOf = pl => pl.moon ? 1 + 3 * (pl.b.lb || 0) : pl.fields;
+const fieldsOf = pl => pl.moon ? 1 + 3 * (pl.b.lb || 0) : pl.fields + 5 * (pl.b.bt || 0);
+const usedFields = pl => sum(Object.entries(pl.b).filter(e => e[0] !== 'bt').map(e => e[1])) + pl.bq.filter(x => x.id !== 'moon' && x.id !== 'bt').length;
 const satEnergy = pl => Math.max(1, Math.floor((pl.temp + 140) / 6));
 function log(st, txt, cls) { st.log.unshift({ t: st.t, txt, cls: cls || '' }); if (st.log.length > 200) st.log.length = 200; st.ver++; }
 function addReport(st, r) { r.id = st.nid++; r.t = st.t; st.reports.unshift(r); if (st.reports.length > 80) st.reports.length = 80; st.ver++; return r; }
@@ -267,11 +269,11 @@ const buildAllowed = (pl, id) => pl.moon ? MOON_B.has(id) : !MOON_ONLY.has(id);
 function buildInfo(st, pl, id) {
   const def = BLD[id], q = pl.bq.filter(x => x.id === id).length, lvl = (pl.b[id] || 0) + q;
   const cost = scaleCost(def.b, def.f, lvl);
-  const used = sum(Object.values(pl.b)) + pl.bq.filter(x => x.id !== 'moon').length;
+  const used = usedFields(pl);
   let why = '';
   if (!buildAllowed(pl, id)) why = pl.moon ? 'Non costruibile sulla luna' : 'Solo sulle lune';
   else if (pl.bq.length >= 8) why = 'Coda piena';
-  else if (used >= fieldsOf(pl) && id !== 'lb') why = pl.moon ? 'Luna piena: serve la Base lunare' : 'Pianeta pieno';
+  else if (used >= fieldsOf(pl) && id !== 'lb' && id !== 'bt') why = pl.moon ? 'Luna piena: serve la Base lunare' : 'Pianeta pieno';
   else if (!reqOk(st, pl, def.req)) why = 'Requisiti mancanti';
   else if (!canPay(pl, cost)) why = 'Risorse insufficienti';
   return { lvl, cost, time: buildSeconds(pl, cost), ok: !why, why, used };
@@ -872,7 +874,7 @@ function empireTotals(st) {
 
 const api = {
   H, NG, NS, NP, RES, RN, BLD, TECH, SHIP, DEF, UNITS, SHIP_IDS, DEF_IDS, nameOf, newGame, advance, worldAt, tileState, dist, key,
-  planetById, planetAt, moonOf, colonyCount, fieldsOf, satEnergy, labPower, SAT, SAT_IDS, YARD_IDS, MOON, MOON_B, MOON_ONLY, DRIVE_BONUS, PHALANX_COST, buildAllowed, moonInfo, buildMoon, phalanxScan, phalanxRange, jumpFleet, jgCooldown, rates, energyInfo, solarNeeded, energyUse, energyGen, fusionDeut, capOf, empireFactor, labLevel, buildInfo, enqueueBuild, cancelBuild, systemInfo, defenseMul, ACH, ACH_RANKS, ACH_REWARD, achReward, achClaim, achStatus, achCheck, massBuild, massBuildTo, massUnit, OTYPE, baseOf, researchInfo, enqueueResearch, cancelResearch,
+  planetById, planetAt, moonOf, colonyCount, fieldsOf, usedFields, satEnergy, labPower, SAT, SAT_IDS, YARD_IDS, MOON, MOON_B, MOON_ONLY, DRIVE_BONUS, PHALANX_COST, buildAllowed, moonInfo, buildMoon, phalanxScan, phalanxRange, jumpFleet, jgCooldown, rates, energyInfo, solarNeeded, energyUse, energyGen, fusionDeut, capOf, empireFactor, labLevel, buildInfo, enqueueBuild, cancelBuild, systemInfo, defenseMul, ACH, ACH_RANKS, ACH_REWARD, achReward, achClaim, achStatus, achCheck, massBuild, massBuildTo, massUnit, OTYPE, baseOf, researchInfo, enqueueResearch, cancelResearch,
   unitInfo, unitCost, maxAffordable, enqueueUnit, cancelUnit, flightInfo, sendFleet, recall, maxSlots, usedSlots, shipSpeed, capacity,
   pirateBase, pirateCap, reachOf, threats, empireTotals, score, reqList, battle, canPay, valueOf,
 };
