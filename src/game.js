@@ -31,7 +31,7 @@ const dist2 = (a, b) => E.dist(a, b);
 function snapshot() { return JSON.stringify({ v: 2, real: Date.now(), speed: ui.speed, paused: ui.paused, sel: ui.sel, seen: ui.seen, st }, (k, v) => k[0] === '_' ? undefined : v); }
 function save() { try { localStorage.setItem(SAVE, snapshot()); } catch (e) { } }
 function parseSave(raw) { const d = JSON.parse(raw); if (!d || !d.st || !Array.isArray(d.st.planets) || !d.st.outposts) throw new Error('Salvataggio non valido'); d.old = (d.v || 1) < 2; return d; }
-function migrate(s) { s.ev = s.ev || { next: s.t + 14 * 3600, act: [], hist: [] }; s.camp = s.camp || { lib: {}, won: null, final: null }; s.camp.k = s.camp.k || {}; s.hist = s.hist || []; s.hnext = s.hnext || s.t; s.hint = s.hint || 7200; s.debris = s.debris || {}; s.goals = s.goals || {}; s.cleared = s.cleared || {}; s.respawn = s.respawn || []; s.ach = s.ach || {}; s.achClaimed = s.achClaimed || {}; for (const p of s.planets) { p.b = p.b || {}; p.bq = p.bq || []; p.sq = p.sq || []; p.fleet = p.fleet || {}; p.def = p.def || {}; } for (const k in s.outposts) s.outposts[k].type = s.outposts[k].type || 'raider'; }
+function migrate(s) { s.ev = s.ev || { next: s.t + 14 * 3600, act: [], hist: [] }; s.ev.pend = s.ev.pend || []; s.ev.uid = s.ev.uid || 0; s.camp = s.camp || { lib: {}, won: null, final: null }; s.camp.k = s.camp.k || {}; s.hist = s.hist || []; s.hnext = s.hnext || s.t; s.hint = s.hint || 7200; s.debris = s.debris || {}; s.goals = s.goals || {}; s.cleared = s.cleared || {}; s.respawn = s.respawn || []; s.ach = s.ach || {}; s.achClaimed = s.achClaimed || {}; for (const p of s.planets) { p.b = p.b || {}; p.bq = p.bq || []; p.sq = p.sq || []; p.fleet = p.fleet || {}; p.def = p.def || {}; } for (const k in s.outposts) s.outposts[k].type = s.outposts[k].type || 'raider'; }
 function apply(d) { st = d.st; ui.speed = d.speed || 100; ui.paused = !!d.paused; migrate(st); ui.sel = d.sel || 1; ui.seen = d.seen || 0; if (!E.planetById(st, ui.sel)) ui.sel = st.planets[0].id; const p = P(); ui.mapG = p.g; ui.mapS = p.s; }
 function fresh() { st = E.newGame(); E.advance(st, 1); ui.sel = 1; ui.seen = 0; ui.mapG = 1; ui.mapS = 25; ui.tab = 'over'; F.ships = {}; }
 
@@ -99,7 +99,7 @@ function renderSide() {
 }
 function renderTabs() {
   const unseen = st.reports.filter(r => r.id > ui.seen).length, claimable = Object.keys(st.ach || {}).filter(k => !(st.achClaimed || {})[k]).length;
-  $('#tabs').innerHTML = TABS.map(([id, nm]) => `<button class="btn sm ${ui.tab === id ? 'on' : ''}" data-act="tab" data-id="${id}">${nm}${id === 'rep' && unseen ? `<span class="badge">${unseen}</span>` : ''}${id === 'ach' && claimable ? `<span class="badge">${claimable}</span>` : ''}</button>`).join('');
+  $('#tabs').innerHTML = TABS.map(([id, nm]) => `<button class="btn sm ${ui.tab === id ? 'on' : ''}" data-act="tab" data-id="${id}">${nm}${id === 'rep' && unseen ? `<span class="badge">${unseen}</span>` : ''}${id === 'mkt' && st.ev.pend.length ? `<span class="badge">${st.ev.pend.length}</span>` : ''}${id === 'ach' && claimable ? `<span class="badge">${claimable}</span>` : ''}</button>`).join('');
 }
 function renderLog() {
   $('#logbox').innerHTML = '<h2>REGISTRO</h2>' + st.log.slice(0, 7).map(l => `<div class="${l.cls}">${clock(l.t).replace('GIORNO ', 'G')} › ${esc(l.txt)}</div>`).join('');
@@ -333,7 +333,7 @@ function checkAch(silent) {
 }
 function checkNews() {
   const h = st.ev.hist[0]; if (ui.evT === undefined) ui.evT = h ? h.t : -1;
-  if (h && h.t !== ui.evT) { ui.evT = h.t; toast(h.txt, E.EVT[h.id] && E.EVT[h.id].bad); }
+  if (h && h.t !== ui.evT) { ui.evT = h.t; toast(h.txt, E.EVT[h.id] && E.EVT[h.id].bad); if (ui.tab === 'mkt') renderMain(); }
   const n = Object.keys(st.camp.lib).length; if (ui.libN === undefined) ui.libN = n; if (n > ui.libN) { ui.libN = n; toast('Galassia liberata! Premio accreditato sulla capitale'); }
   if (st.camp.won != null && !st.camp.shown) { st.camp.shown = true; modal(`<h2>VITTORIA!</h2><p>Hai liberato tutte le galassie dai pirati.</p><p>Giorno di gioco: <b>${Math.floor(st.camp.won / 86400) + 1}</b><br>Punteggio finale: <b>${fmt(st.camp.final)}</b></p><p class="dim">Puoi continuare a giocare liberamente: l'impero resta tuo.</p><button class="btn" data-act="close">Continua</button>`); }
 }
@@ -368,8 +368,16 @@ function repTab() {
 
 /* ---------- eventi, mercato, comandanti, campagna, statistiche ---------- */
 const RC = { m: '#c3cde6', c: '#66c9ff', d: '#62d56e' };
+function decPanel() {
+  if (!st.ev.pend.length) return '';
+  return `<div class="panel"><h2>DECISIONI (${st.ev.pend.length})</h2>${st.ev.pend.map(e => { const v = E.choiceView(st, e); return `<div class="card"><h3>${esc(v.title)} <span class="dim">· scade tra ${cd(e.until)}</span></h3><p>${esc(v.text)}</p><div class="row">${v.opts.map(o => `<button class="btn sm ${o.ok ? '' : 'ghost'}" data-act="evch" data-u="${e.uid}" data-o="${o.k}" ${o.ok ? '' : 'disabled'}>${esc(o.label)}</button>`).join('')}</div><p class="dim">Se non scegli, vale: ${esc((v.opts.find(o => o.k === E.CHOICE_DEF[e.id]) || {}).label || '')}.</p></div>`; }).join('')}</div>`;
+}
 function evBanner() {
-  const a = st.ev.act.filter(x => x.until > st.t); if (!a.length) return '';
+  const a = st.ev.act.filter(x => x.until > st.t), pn = st.ev.pend.length;
+  if (!a.length && !pn) return '';
+  return `${pn ? `<div class="hint">${ico('alert', 2)}<span><b>${pn} decision${pn > 1 ? 'i' : 'e'} in attesa</b> <button class="btn sm" data-act="tab" data-id="mkt">Apri il Mercato</button></span></div>` : ''}${a.length ? evBanner2(a) : ''}`;
+}
+function evBanner2(a) {
   return `<div class="hint">${ico('alert', 2)}<span><b>Eventi attivi</b> ${a.map(x => `<span class="chip"><b style="background:${E.EVT[x.id].bad ? 'var(--red)' : 'var(--grn)'}"></b> ${E.EVT[x.id].n} · ${cd(x.until)}</span>`).join(' ')}</span></div>`;
 }
 function cmdPanel(pl) {
@@ -384,17 +392,17 @@ function cmdPanel(pl) {
   return `<div class="panel"><h2>Comandante</h2>${head}<p class="dim">Costo di assunzione: ${fmt(c[0])} metallo, ${fmt(c[1])} cristallo, ${fmt(c[2])} deuterio (cresce con il numero di comandanti).</p><div class="cards">${Object.keys(E.CMD).map(t => `<div class="card"><h3>${E.CMD[t].n}</h3><p class="dim">${E.CMD[t].d}</p><button class="btn sm" data-act="cmdhire" data-t="${t}" ${free && E.canPay(pl, c) ? '' : 'disabled'}>Assumi</button></div>`).join('')}</div></div>`;
 }
 function mktTab() {
-  const pl = P(); if (pl.moon) return '<div class="panel"><h2>Mercato</h2><p class="dim">Il mercante opera solo sui pianeti. Seleziona una colonia.</p></div>';
+  const pl = P(); if (pl.moon) return decPanel() + '<div class="panel"><h2>Mercato</h2><p class="dim">Il mercante opera solo sui pianeti. Seleziona una colonia.</p></div>';
   const T = ui.tr, fee = E.tradeFee(st), q = E.tradeQuote(st, T.give, T.get, T.amt), act = st.ev.act.filter(x => x.until > st.t);
   const sel = (id, v) => `<select id="${id}" data-in="${id}">${['m', 'c', 'd'].map(k => `<option value="${k}" ${v === k ? 'selected' : ''}>${E.RN[k]}</option>`).join('')}</select>`;
   const hist = st.ev.hist.slice(0, 10);
-  return `<div class="cols"><div class="panel"><h2>MERCANTE · ${esc(pl.name)}</h2>
+  return decPanel() + `<div class="cols"><div class="panel"><h2>MERCANTE · ${esc(pl.name)}</h2>
   <p class="dim">Scambia risorse tra tipi diversi. Valore relativo: 1 metallo = 0,63 cristallo = 0,33 deuterio. Commissione attuale: <b class="${fee < 0.1 ? 'good' : 'warn'}">${Math.round(fee * 100)}%</b>${fee < 0.1 ? ' (mercante di passaggio)' : ''}.</p>
   <div class="row"><span class="dim">Cedi</span>${sel('trgive', T.give)}<input type="number" id="tramt" min="1" data-in="tramt" value="${T.amt}" style="width:110px" aria-label="Quantità"><span class="dim">e ricevi</span>${sel('trget', T.get)}</div>
   <div class="row" style="margin:6px 0">${[25, 50, 100].map(p => `<button class="btn sm ghost" data-act="trpct" data-p="${p}">${p}%</button>`).join('')}<span class="dim">di ${E.RN[T.give].toLowerCase()} disponibile (${fmt(pl.res[T.give])})</span></div>
   <p>Riceverai <b id="trq" class="good">${fmt(q)}</b> ${E.RN[T.get].toLowerCase()}.</p><button class="btn" data-act="trade">Scambia</button>
   <p class="dim" style="margin-top:8px">Scambi effettuati: ${st.stats.trades || 0}</p></div>
-  <div class="stack"><div class="panel"><h2>EVENTI ATTIVI</h2>${act.length ? act.map(x => `<p><b class="${E.EVT[x.id].bad ? 'bad' : 'good'}">${E.EVT[x.id].n}</b> <span class="dim">· ${cd(x.until)}</span><br><span class="dim">${E.EVT[x.id].d}</span></p>`).join('') : '<p class="dim">Nessun evento in corso. Ogni 20-50 ore di gioco può succedere qualcosa: tempeste solari, boom minerari, mercanti, relitti, scoperte e segnali pirata.</p>'}</div>
+  <div class="stack"><div class="panel"><h2>EVENTI ATTIVI</h2>${act.length ? act.map(x => `<p><b class="${E.EVT[x.id].bad ? 'bad' : 'good'}">${E.EVT[x.id].n}</b> <span class="dim">· ${cd(x.until)}</span><br><span class="dim">${E.EVT[x.id].d}</span></p>`).join('') : '<p class="dim">Nessun evento in corso. Ogni 20-50 ore di gioco può succedere qualcosa: eventi con effetti temporanei, premi immediati o decisioni da prendere entro 24 ore.</p>'}</div>
   <div class="panel"><h2>REGISTRO EVENTI</h2>${hist.length ? hist.map(h => `<p><span class="dim">${clock(h.t)}</span> ${esc(h.txt)}</p>`).join('') : '<p class="dim">Ancora nessun evento.</p>'}</div></div></div>`;
 }
 function campTab() {
@@ -514,6 +522,7 @@ function act(a, d, el) {
     case 'cmdhire': r = E.cmdHire(st, pl.id, d.t); if (!r.ok) toast(r.err, 1); else toast(E.CMD[d.t].n + ' assunto'); return renderAll();
     case 'cmdup': r = E.cmdPromote(st, pl.id); if (!r.ok) toast(r.err, 1); else toast('Comandante promosso'); return renderAll();
     case 'cmddis': E.cmdDismiss(st, pl.id); toast('Comandante congedato'); return renderAll();
+    case 'evch': r = E.evChoose(st, +d.u, d.o); if (!r.ok) toast(r.err, 1); else toast(r.msg); return renderAll();
     case 'trpct': ui.tr.amt = Math.max(1, Math.floor(pl.res[ui.tr.give] * (+d.p) / 100)); return renderMain();
     case 'trade': r = E.trade(st, pl.id, ui.tr.give, ui.tr.get, ui.tr.amt); if (!r.ok) toast(r.err, 1); else toast(`Scambio concluso: +${fmt(r.got)} ${E.RN[ui.tr.get].toLowerCase()}`); return renderAll();
     case 'achf': ui.achF = d.f; return renderMain();

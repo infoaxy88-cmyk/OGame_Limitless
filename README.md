@@ -64,7 +64,7 @@ Aprendo la versione ospitata su GitHub Pages (cartella `docs/`) da smartphone, i
 
 ## Funzioni di gioco aggiuntive
 
-- **Eventi casuali** (ogni 20-50 ore di gioco): tempesta solare, boom minerario, mercante di passaggio, asteroide ricco, relitto, scoperta scientifica, segnale pirata.
+- **Eventi casuali** (ogni 20-50 ore di gioco): 17 tipi tra effetti temporanei (tempesta solare, boom minerario, filone di deuterio, festival del cantiere, sciopero, guasto al reattore, tregua, stagione di raid), premi (asteroide, relitto, sussidio, scoperta) e 7 eventi con scelta da decidere entro 24 ore (soccorso, relitto sospetto, ricercatore, contrabbandiere, tassa pirata, disertore, anomalia).
 - **Mercato**: scambio di risorse con commissione del 20% (5% durante la visita del mercante).
 - **Comandanti**: uno per colonia (Ingegnere, Ammiraglio, Intendente, Scienziato, Capocantiere), livelli 1-3; gli slot crescono con gli achievement (1 ogni 6).
 - **Campagna**: eradica tutti gli avamposti di una galassia per liberarla (premio in risorse e niente più rinascite); liberale tutte per vincere. Punteggio finale = punti + bonus rapidità.

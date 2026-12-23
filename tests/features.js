@@ -201,5 +201,28 @@ st.tech.tpl = 0; E.advance(st, st.t + 1); const m0 = E.rates(st, h).ph.m; st.tec
   ok(sc.camp.won != null && sc.camp.final > 0 && E.campInfo(sc).libCount === E.NG, 'Vittoria con tutte le galassie libere');
 }
 
+/* ---- eventi con scelta e nuovi eventi ---- */
+{
+  const mk = () => { const x = E.newGame(61), h = x.planets[0]; h.b = { bm: 8, bc: 6, bd: 5, bs: 8, by: 4, br: 4, bl: 3, sm: 3, sc: 3, sd: 3 }; h.res = { m: 40000, c: 40000, d: 40000 }; x.tech.tco = 4; x.tech.twe = 2; return [x, h]; };
+  const run = (id, opt, pre) => { const [x, h] = mk(); if (pre) pre(x, h); const en = E.mkChoice(x, id, h); x.ev.pend.push(en); const before = JSON.stringify(h.res), r = E.evChoose(x, en.uid, opt); return { x, h, r, before, en }; };
+  let o = run('distress', 'help'); ok(o.r.ok && o.h.res.d < 40000 && o.h.res.m > 40000 && !o.x.ev.pend.length, 'Soccorso: aiuto costa deuterio e rende metallo e cristallo');
+  o = run('distress', 'no'); ok(o.r.ok && JSON.stringify(o.h.res) === o.before, 'Soccorso: ignorare non cambia nulla');
+  o = run('suspect', 'safe'); ok(o.h.res.c > 40000, 'Relitto sospetto: recupero sicuro');
+  let wins = 0, ambush = 0; for (let i = 0; i < 40; i++) { const q = run('suspect', 'probe', x => { x.rs = 1000 + i * 7919; }); if (q.h.res.m > 40000) wins++; else ambush++; } ok(wins > 10 && ambush > 5, `Relitto sospetto: indagine rischiosa (${wins} successi, ${ambush} esche)`);
+  o = run('researcher', 'pay', (x, h) => { x.rq = [{ id: 'twe', start: 0, end: 100000 }]; }); ok(o.r.ok && o.x.rq[0].end === 50000 && o.h.res.c < 40000, 'Ricercatore: dimezza il tempo residuo');
+  o = run('smuggler', 'buy'); ok(o.r.ok && (Object.values(o.h.fleet).reduce((a, b) => a + b, 0) + Object.values(o.h.def).reduce((a, b) => a + b, 0)) >= o.en.n, 'Contrabbandiere: unità consegnate subito');
+  o = run('tax', 'pay'); ok(o.h.res.m === 40000 - o.en.amt.m, 'Tassa: pagare toglie risorse');
+  o = run('tax', 'refuse'); ok(o.r.ok && JSON.stringify(o.h.res) === o.before, 'Tassa: rifiutare non toglie risorse');
+  o = run('deserter', 'hand'); ok(o.r.ok, 'Disertore: consegna'); o = run('deserter', 'take', x => { x.rs = 5; }); ok(o.r.ok && o.h.fleet.n_fl >= o.en.n, 'Disertore: accoglienza');
+  o = run('anomaly', 'study'); ok(o.r.ok && o.h.res.d < 40000, 'Anomalia: studio costa deuterio');
+  const [x, h] = mk(); const en = E.mkChoice(x, 'distress', h); x.ev.pend.push(en); E.advance(x, x.t + 25 * 3600); ok(!x.ev.pend.some(e => e.uid === en.uid), 'Le decisioni scadute vengono risolte con la scelta predefinita');
+  const [y, h2] = mk(); h2.res = { m: 0, c: 0, d: 0 }; const e2 = E.mkChoice(y, 'distress', h2); y.ev.pend.push(e2); ok(!E.evChoose(y, e2.uid, 'help').ok, 'Opzione non pagabile rifiutata');
+  const [z, h3] = mk(); const r0 = E.rates(z, h3); z.ev.act.push({ id: 'vein', until: 1e9 }); ok(E.rates(z, h3).d > r0.d * 1.5, 'Filone di deuterio: +60%');
+  z.ev.act = [{ id: 'strike', pid: h3.id, until: 1e9 }]; ok(E.rates(z, h3).m < r0.m * 0.5, 'Sciopero: produzione ridotta');
+  z.ev.act = [{ id: 'festival', until: 1e9 }]; E.advance(z, z.t + 1); const t1 = E.buildInfo(z, h3, 'bm').time; z.ev.act = []; E.advance(z, z.t + 2); ok(t1 < E.buildInfo(z, h3, 'bm').time * 0.75, 'Festival del cantiere: tempi -30%');
+  const tz = mk()[0]; tz.ev.act.push({ id: 'truce', until: tz.t + 48 * 3600 }); const nr = Object.values(tz.outposts).map(o => o.nextRaid); for (const oo of Object.values(tz.outposts)) oo.nextRaid = tz.t + 10; E.advance(tz, tz.t + 40 * 3600); ok(tz.stats.raidsLost + tz.stats.raidsRepelled === 0, 'Tregua pirata: nessun raid');
+  const big = E.newGame(62); E.advance(big, 200 * 86400); const seen = new Set(big.ev.hist.map(e => e.id)); ok(seen.size >= 8, `Varietà di eventi in 200 giorni (${seen.size} tipi)`);
+}
+
 console.log(fail ? `\n${fail} CONTROLLI FALLITI` : '\nTutti i controlli superati');
 process.exit(fail ? 1 : 0);
