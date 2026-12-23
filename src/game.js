@@ -5,11 +5,11 @@ const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || d
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const KIND = { terra: 'Terrestre', ocean: 'Oceanico', desert: 'Desertico', lava: 'Vulcanico', ice: 'Ghiacciato', gas: 'Gassoso', moon: 'Luna' };
 const TYPES = { attack: 'Attacco', spy: 'Spionaggio', colonize: 'Colonizzazione', transport: 'Trasporto', deploy: 'Schieramento', recycle: 'Riciclaggio' };
-const TABS = [['over', 'Panoramica'], ['build', 'Edifici'], ['res', 'Ricerca'], ['yard', 'Cantiere'], ['def', 'Difese'], ['fleet', 'Flotte'], ['map', 'Mappa'], ['thr', 'Minacce'], ['rep', 'Rapporti'], ['emp', 'Impero'], ['ach', 'Achievement'], ['mkt', 'Mercato'], ['camp', 'Campagna']];
+const TABS = [['over', 'Panoramica'], ['build', 'Edifici'], ['res', 'Ricerca'], ['yard', 'Cantiere'], ['def', 'Difese'], ['fleet', 'Flotte'], ['map', 'Mappa'], ['thr', 'Minacce'], ['rep', 'Rapporti'], ['emp', 'Impero'], ['col', 'Colonie'], ['ach', 'Achievement'], ['mkt', 'Mercato'], ['camp', 'Campagna']];
 const WAR = ['n_fl', 'n_fp', 'n_cr', 'n_bs', 'n_bc', 'n_bm', 'n_ds', 'n_dst'];
 
 let st, last = Date.now(), lastVer = -1, saveAt = 0, pending = false, pressing = false;
-const ui = { achF: 'all', theme: 'dark', repF: 'all', mapP: 0, massLvl: 5, massQ: 10, massU: 'd_rl', tab: 'over', sel: 1, speed: 100, paused: false, mapG: 1, mapS: 25, open: {}, qty: {}, seen: 0, massSel: 'bm', welcomed: false, tr: { give: 'm', get: 'd', amt: 10000 } };
+const ui = { achF: 'all', theme: 'dark', repF: 'all', mapP: 0, massLvl: 5, massQ: 10, massU: 'd_rl', tab: 'over', sel: 1, speed: 100, paused: false, mapG: 1, mapS: 25, open: {}, qty: {}, seen: 0, massSel: 'bm', welcomed: false, tr: { give: 'm', get: 'd', amt: 10000 }, cs: {}, colSort: 'name', colFlt: 'all' };
 const F = { m: false, jt: 0, ships: {}, g: 1, s: 27, p: 5, type: 'attack', spd: 100, cargo: { m: 0, c: 0, d: 0 } };
 
 /* ---------- utilità ---------- */
@@ -22,7 +22,7 @@ const P = () => E.planetById(st, ui.sel) || st.planets[0];
 const chips = (cost, mul) => RES.map((k, i) => cost[i] > 0 ? `<span class="chip ${k}" data-need="${k}:${cost[i] * (mul || 1)}"><b></b>${fmt(cost[i] * (mul || 1))}</span>` : '').join('');
 const cd = t => `<span data-cd="${t}">${dur(t - st.t)}</span>`;
 const pb = (a, b) => `<div class="pb"><i data-pb="${a},${b}"></i></div>`;
-function toast(msg, bad) { const d = document.createElement('div'); d.textContent = msg; if (bad) d.className = 'bad'; $('#toast').append(d); setTimeout(() => d.remove(), 3200); }
+function toast(msg, bad) { const d = document.createElement('div'); d.textContent = msg; if (bad) d.className = 'bad'; const tb = $('#toast'); tb.append(d); while (tb.children.length > 3) tb.firstChild.remove(); setTimeout(() => d.remove(), 3200); }
 function shipList(o) { const a = Object.keys(o).filter(k => o[k] > 0); return a.length ? a.map(k => `${ico(k, 2)} ${fmt(o[k])}`).join(' &nbsp;') : '<span class="dim">nessuna</span>'; }
 const sg = n => (n >= 0 ? '+' : '−') + fmt(Math.abs(n));
 const dist2 = (a, b) => E.dist(a, b);
@@ -79,11 +79,12 @@ function renderHud() {
   const bal = r.genE - r.useE, ef = Math.round(r.f * 100);
   const energy = `<div class="res" title="Produzione delle centrali meno il consumo delle miniere"><div class="l"><i class="dot e"></i>Energia</div><div class="v ${bal < 0 ? 'bad' : 'good'}">${sg(bal)} <small>${bal >= 0 ? 'surplus' : 'deficit'}</small></div><div class="bar ${bal < 0 ? 'full' : 'ok'}"><i style="width:${r.useE > 0 ? Math.min(100, r.genE / r.useE * 100) : 100}%"></i></div><div class="r">Produce ${fmt(r.genE)} · consumo ${fmt(r.useE)}${bal < 0 ? ` · miniere al ${ef}%` : ''}</div></div>`;
   $('#hud').innerHTML = one('m', 'Metallo') + one('c', 'Cristallo') + one('d', 'Deuterio') + energy +
-    `<div class="res"><div class="l">Tempo</div><div class="v" style="font-size:14px">${clock(st.t)}</div><div class="r">Punti ${fmt(E.score(st))} · colonie ${E.colonyCount(st)}</div></div>`;
+    `<div class="res tm"><div class="l">Tempo</div><div class="v" style="font-size:14px">${clock(st.t)}</div><div class="r">Punti ${fmt(E.score(st))} · colonie ${E.colonyCount(st)}</div></div>`;
+  const mc = $('#mclk'); if (mc) mc.textContent = 'G' + (Math.floor(st.t / 86400) + 1) + ' ' + clock(st.t).slice(-5);
 }
 function renderCtl() {
   const sp = [1, 10, 100, 1000].map(x => `<button class="btn sm ${!ui.paused && ui.speed === x ? 'on' : ''}" data-act="speed" data-v="${x}">x${x}</button>`).join('');
-  $('#ctl').innerHTML = `<div class="grp"><button class="btn sm ${ui.paused ? 'on' : 'ghost'}" data-act="pause">${ui.paused ? 'PAUSA' : 'II'}</button>${sp}</div><div class="grp"><button class="btn sm ghost" data-act="help">AIUTO</button><button class="btn sm ghost" data-act="menu">MENU</button></div>`;
+  $('#ctl').innerHTML = `<div class="grp"><button class="btn sm ${ui.paused ? 'on' : 'ghost'}" data-act="pause">${ui.paused ? 'PAUSA' : 'II'}</button>${sp}</div><div class="grp mclk"><b id="mclk">${clock(st.t)}</b></div><div class="grp"><button class="btn sm ghost" data-act="help" title="Aiuto"><span class="dk">AIUTO</span><span class="mb">?</span></button><button class="btn sm ghost" data-act="menu" title="Menu"><span class="dk">MENU</span><span class="mb">☰</span></button></div>`;
 }
 function renderAlerts() {
   const inc = st.missions.filter(m => m.side === 'e' && m.phase === 'out').sort((a, b) => a.tArr - b.tArr);
@@ -98,8 +99,10 @@ function renderSide() {
   $('#side').innerHTML = `<h2>COLONIE (${E.colonyCount(st)})</h2>` + st.planets.filter(p => !p.moon).map(p => { const m = E.moonOf(st, p.id); return row(p) + (m ? row(m) : ''); }).join('') + `<p class="dim" style="margin:6px 2px;font-size:11px">B edificio · C cantiere · ☠ pirati in zona</p>`;
 }
 function renderTabs() {
+  const keep = $('#tabs').scrollLeft;
   const unseen = st.reports.filter(r => r.id > ui.seen).length, claimable = Object.keys(st.ach || {}).filter(k => !(st.achClaimed || {})[k]).length;
   $('#tabs').innerHTML = TABS.map(([id, nm]) => `<button class="btn sm ${ui.tab === id ? 'on' : ''}" data-act="tab" data-id="${id}">${nm}${id === 'rep' && unseen ? `<span class="badge">${unseen}</span>` : ''}${id === 'mkt' && st.ev.pend.length ? `<span class="badge">${st.ev.pend.length}</span>` : ''}${id === 'ach' && claimable ? `<span class="badge">${claimable}</span>` : ''}</button>`).join('');
+  const tb = $('#tabs'); tb.scrollLeft = keep; if (ui._ts !== ui.tab) { ui._ts = ui.tab; const on = tb.querySelector('.on'); if (on) tb.scrollLeft = Math.max(0, on.offsetLeft - 24); }
 }
 function renderLog() {
   $('#logbox').innerHTML = '<h2>REGISTRO</h2>' + st.log.slice(0, 7).map(l => `<div class="${l.cls}">${clock(l.t).replace('GIORNO ', 'G')} › ${esc(l.txt)}</div>`).join('');
@@ -430,18 +433,56 @@ function statsPanel() {
   ${lineChart('PERDITE', [{ n: 'Tue (valore)', c: '#ef5b55', f: p => p.lv }, { n: 'Pirati (valore)', c: '#f2c94c', f: p => p.kv }])}</div>
   <div class="panel"><h2>CONTATORI</h2><div class="stats" style="grid-template-columns:repeat(4,1fr)"><span>Avamposti eradicati <b>${S.kills || 0}</b></span><span>Raid respinti <b>${S.raidsRepelled || 0}</b></span><span>Raid subiti <b>${S.raidsLost || 0}</b></span><span>Eventi <b>${S.events || 0}</b></span><span>Bottino <b>${fmt(S.lootIn || 0)}</b></span><span>Saccheggiato <b>${fmt(S.lootOut || 0)}</b></span><span>Scambi <b>${S.trades || 0}</b></span><span>Costruzioni <b>${S.built || 0}</b></span></div></div>`;
 }
+
+/* ---------- vista di tutte le colonie ---------- */
+function colRows() {
+  return st.planets.filter(p => !p.moon).map(p => {
+    const r = p._r || E.rates(st, p), th = E.threats(st, p), inc = st.missions.filter(m => m.side === 'e' && m.phase === 'out' && m.target === p.id).sort((a, b) => a.tArr - b.tArr);
+    const mine = (E.valueOf(p.fleet) + E.valueOf(p.def)) * E.defenseMul(st, p);
+    const power = inc.length ? inc.reduce((a, m) => a + E.valueOf(m.fleet), 0) : th.reduce((a, o) => Math.max(a, E.valueOf(E.baseOf(o).fleet) * 0.9), 0);
+    const rk = th.length || inc.length ? riskOf(mine, power) : ['Nessuna minaccia', 'good', 3];
+    return { p, r, th, inc, mine, rk, fill: Math.max(...RES.map(k => p.res[k] / E.capOf(p, k))), idle: !p.bq.length };
+  });
+}
+function colIds() { const ids = Object.keys(ui.cs).filter(k => ui.cs[k]).map(Number).filter(id => st.planets.some(p => p.id === id)); return ids.length ? ids : undefined; }
+function colTab() {
+  let rows = colRows();
+  const nIdle = rows.filter(x => x.idle).length, nDng = rows.filter(x => x.rk[2] < 2).length;
+  if (ui.colFlt === 'danger') rows = rows.filter(x => x.rk[2] < 2); else if (ui.colFlt === 'idle') rows = rows.filter(x => x.idle); else if (ui.colFlt === 'full') rows = rows.filter(x => x.fill > 0.9);
+  const keys = { name: (a, b) => a.p.id - b.p.id, risk: (a, b) => a.rk[2] - b.rk[2], m: (a, b) => b.r.ph.m - a.r.ph.m, force: (a, b) => b.mine - a.mine, fill: (a, b) => b.fill - a.fill };
+  rows.sort(keys[ui.colSort] || keys.name);
+  const sel = Object.keys(ui.cs).filter(k => ui.cs[k]).length, chip = (k, t, n) => `<button class="btn sm ${ui.colFlt === k ? 'on' : 'ghost'}" data-act="colflt" data-k="${k}">${t}${n != null ? ` (${n})` : ''}</button>`;
+  const srt = (k, t) => `<button class="btn sm ${ui.colSort === k ? 'on' : 'ghost'}" data-act="colsort" data-k="${k}">${t}</button>`;
+  const row = x => { const p = x.p, b = p.bq[0], u = p.sq[0], c = p.cmd;
+    return `<div class="crow ${x.rk[2] < 2 ? 'dng' : ''}">
+    <label class="c-chk"><input type="checkbox" data-act="colchk" data-id="${p.id}" ${ui.cs[p.id] ? 'checked' : ''} aria-label="Seleziona ${esc(p.name)}"></label>
+    <div class="c-name">${plimg(p.kind, p.v || 0, 26)}<div><b>${esc(p.name)}</b><div class="dim">${p.g}:${p.s}:${p.p}${c ? ` · <span class="good">${E.CMD[c.t].n} ${c.lv}</span>` : ''}${E.systemInfo(st, p.g, p.s).active ? ' · <span class="good">★ sistema</span>' : ''}</div></div></div>
+    <div class="c-res" data-l="Risorse">${RES.map(k => { const f = p.res[k] / E.capOf(p, k); return `<div class="mini"><i class="dot ${k}"></i><div class="bar ${f >= 1 ? 'full' : f > .9 ? 'hi' : ''}"><i style="width:${Math.min(100, f * 100)}%"></i></div><span>${fmt(p.res[k])} <span class="dim">${x.r.ph[k] >= 0 ? '+' : ''}${fmt(x.r.ph[k])}/h</span></span></div>`; }).join('')}</div>
+    <div class="c-bld" data-l="Costruzione">${b ? `${E.nameOf(b.id)} <span class="dim">→ ${(p.b[b.id] || 0) + 1}</span><br>${cd(b.end)}${p.bq.length > 1 ? ` <span class="dim">+${p.bq.length - 1}</span>` : ''}` : '<b class="warn">Inattiva</b>'}</div>
+    <div class="c-yard" data-l="Cantiere">${u ? `${u.n - u.done}× ${E.nameOf(u.id)}<br>${u.us != null ? cd(u.us + u.ut * (u.n - u.done)) : '<span class="dim">in attesa</span>'}${p.sq.length > 1 ? ` <span class="dim">+${p.sq.length - 1}</span>` : ''}` : '<span class="dim">—</span>'}</div>
+    <div class="c-force" data-l="Forze">${fmt(E.valueOf(p.fleet))} <span class="dim">navi</span><br>${fmt(E.valueOf(p.def))} <span class="dim">difese</span></div>
+    <div class="c-thr" data-l="Minaccia"><b class="${x.rk[1]}">${x.rk[0]}</b>${x.inc.length ? `<br><span class="bad">Raid in arrivo: ${cd(x.inc[0].tArr)}</span>` : x.th.length ? `<br><span class="dim">${x.th.length} avamposti nel raggio</span>` : ''}</div>
+    <div class="c-go"><button class="btn sm ghost" data-act="sel" data-id="${p.id}" data-go="over">Apri</button></div></div>`; };
+  return `<div class="panel"><h2>COLONIE (${E.colonyCount(st)})</h2>
+  <div class="row" style="margin-bottom:6px;flex-wrap:wrap"><span class="dim">Mostra</span>${chip('all', 'Tutte', null)}${chip('danger', 'In pericolo', nDng)}${chip('idle', 'Inattive', nIdle)}${chip('full', 'Magazzini pieni', null)}</div>
+  <div class="row" style="margin-bottom:6px;flex-wrap:wrap"><span class="dim">Ordina</span>${srt('name', 'Ordine')}${srt('risk', 'Rischio')}${srt('m', 'Produzione')}${srt('force', 'Forze')}${srt('fill', 'Magazzini')}</div>
+  <div class="crow head"><span></span><span>Pianeta</span><span>Risorse</span><span>Costruzione</span><span>Cantiere</span><span>Forze</span><span>Minaccia</span><span></span></div>
+  ${rows.length ? rows.map(row).join('') : '<p class="dim">Nessuna colonia corrisponde al filtro.</p>'}</div>
+  <div class="panel"><h2>AZIONI DI MASSA · ${sel ? `${sel} selezionate` : 'tutte le colonie'}</h2>
+  <div class="row" style="margin-bottom:8px;flex-wrap:wrap"><button class="btn sm ghost" data-act="colall">Seleziona tutte</button><button class="btn sm ghost" data-act="coldng">Solo in pericolo</button><button class="btn sm ghost" data-act="colnone">Deseleziona</button></div>
+  <div class="row" style="margin-bottom:6px;flex-wrap:wrap"><span class="dim">Edificio</span><select id="mass-sel" data-in="masssel">${Object.keys(E.BLD).filter(id => !E.MOON_ONLY[id]).map(id => `<option value="${id}" ${ui.massSel === id ? 'selected' : ''}>${E.BLD[id].n}</option>`).join('')}</select><button class="btn sm" data-act="massgo">+1 livello</button><span class="dim">oppure fino a</span><input type="number" id="mass-lvl" min="1" max="60" data-in="masslvl" value="${ui.massLvl}" style="width:64px" aria-label="Livello"><button class="btn sm" data-act="massto">Porta a livello</button></div>
+  <div class="row" style="flex-wrap:wrap"><span class="dim">Unità</span><select id="mass-u" data-in="massusel">${[...E.YARD_IDS.filter(id => id !== 'n_dst'), ...E.DEF_IDS].map(id => `<option value="${id}" ${ui.massU === id ? 'selected' : ''}>${E.nameOf(id)}</option>`).join('')}</select><input type="number" id="mass-q" min="1" max="5000" data-in="massq" value="${ui.massQ}" style="width:80px" aria-label="Quantità"><button class="btn sm" data-act="massunit">Costruisci</button></div></div>`;
+}
 function empTab() {
   const t = E.empireTotals(st), ef = E.empireFactor(st);
   return `<div class="cols"><div class="panel"><h2>STATO DELL'IMPERO</h2><div class="stats" style="grid-template-columns:repeat(2,1fr)"><span>Colonie <b>${E.colonyCount(st)}</b></span><span>Lune <b>${st.planets.filter(p => p.moon).length}</b></span><span>Punti <b>${fmt(E.score(st))}</b></span><span>Efficienza <b class="${ef < 1 ? 'warn' : 'good'}">${Math.round(ef * 100)}%</b></span><span>Astrofisica <b>${st.tech.tas || 0}</b></span><span>Avamposti eradicati <b class="good">${st.stats.kills}</b></span><span>Raid respinti <b class="good">${st.stats.raidsRepelled}</b></span><span>Raid subiti <b class="bad">${st.stats.raidsLost}</b></span><span>Pirati noti <b>${Object.keys(st.outposts).length}</b></span><span>Livello pirati max <b>${E.pirateCap(st)}</b></span></div>
   <p class="dim">Ogni colonia oltre la quarta riduce la produzione e la ricerca di tutto l'impero. Non c'è un limite, ma serve Astrofisica per reggere un impero vasto. Più cresci, più i pirati si rafforzano.</p></div>
   <div class="panel"><h2>TOTALI</h2><div class="prod">${RES.map(k => `<span><i class="dot ${k}"></i> ${E.RN[k]}</span><b style="font-weight:700">${fmt(t.res[k])}</b><span>${t.rate[k] >= 0 ? '+' : ''}${fmt(t.rate[k])}/h</span>`).join('')}</div><p>Navi: ${shipList(t.fleet)}</p><p>Difese: ${shipList(t.def)}</p>
-  <div class="row" style="margin-bottom:6px"><span class="dim">Edificio:</span><select id="mass-sel" data-in="masssel">${Object.keys(E.BLD).filter(id => !E.MOON_ONLY[id]).map(id => `<option value="${id}" ${ui.massSel === id ? 'selected' : ''}>${E.BLD[id].n}</option>`).join('')}</select><button class="btn sm" data-act="massgo">+1 livello ovunque</button><span class="dim">oppure fino a liv</span><input type="number" id="mass-lvl" min="1" max="60" data-in="masslvl" value="${ui.massLvl}" style="width:64px" aria-label="Livello"><button class="btn sm" data-act="massto">Porta a livello</button></div>
-  <div class="row"><span class="dim">Unità:</span><select id="mass-u" data-in="massusel">${[...E.YARD_IDS.filter(id => id !== 'n_dst'), ...E.DEF_IDS].map(id => `<option value="${id}" ${ui.massU === id ? 'selected' : ''}>${E.nameOf(id)}</option>`).join('')}</select><input type="number" id="mass-q" min="1" max="5000" data-in="massq" value="${ui.massQ}" style="width:80px" aria-label="Quantità"><button class="btn sm" data-act="massunit">Costruisci su tutte</button></div></div></div>
-  <div class="panel"><h2>COLONIE</h2><div class="tw"><table><tr><th></th><th>NOME</th><th>COORD.</th><th>METALLO</th><th>CRISTALLO</th><th>DEUTERIO</th><th>CODE</th><th>FORZE</th><th></th></tr>${st.planets.map(p => { const r = p._r || E.rates(st, p); return `<tr><td>${plimg(p.kind, p.v || 0, 28)}</td><td>${esc(p.name)}${p.moon ? ' <span class="dim">(luna)</span>' : ''}</td><td>${p.g}:${p.s}:${p.p}</td><td>${fmt(p.res.m)} <span class="dim">+${fmt(r.ph.m)}</span></td><td>${fmt(p.res.c)} <span class="dim">+${fmt(r.ph.c)}</span></td><td>${fmt(p.res.d)} <span class="dim">${r.ph.d >= 0 ? '+' : ''}${fmt(r.ph.d)}</span></td><td>${p.bq.length}E ${p.sq.length}C</td><td>${fmt(E.valueOf(p.fleet))} / ${fmt(E.valueOf(p.def))}</td><td><button class="btn sm ghost" data-act="sel" data-id="${p.id}" data-go="over">APRI</button></td></tr>`; }).join('')}</table></div></div>` + statsPanel();
+  </div></div>` + statsPanel();
 }
 
 /* ---------- render ---------- */
-const TAB_FN = { mkt: mktTab, camp: campTab, ach: achTab, thr: thrTab, over: overTab, build: buildTab, res: resTab, yard: () => unitTab(E.YARD_IDS, 'CANTIERE SPAZIALE'), def: () => unitTab(E.DEF_IDS, 'DIFESE PLANETARIE'), fleet: fleetTab, map: mapTab, rep: repTab, emp: empTab };
+const TAB_FN = { col: colTab, mkt: mktTab, camp: campTab, ach: achTab, thr: thrTab, over: overTab, build: buildTab, res: resTab, yard: () => unitTab(E.YARD_IDS, 'CANTIERE SPAZIALE'), def: () => unitTab(E.DEF_IDS, 'DIFESE PLANETARIE'), fleet: fleetTab, map: mapTab, rep: repTab, emp: empTab };
 function renderMain() {
   const a = document.activeElement, id = a && a.id, ss = a && a.selectionStart;
   if (ui.tab === 'rep') ui.seen = st.reports.length ? st.reports[0].id : ui.seen;
@@ -497,9 +538,9 @@ function act(a, d, el) {
     case 'build': r = E.enqueueBuild(st, pl.id, d.id); if (!r.ok) toast(r.err, 1); return renderAll();
     case 'cbuild': E.cancelBuild(st, pl.id); return renderAll();
     case 'mass': toast(`${E.BLD[d.id].n}: accodato su ${E.massBuild(st, d.id)} colonie`); return renderAll();
-    case 'massto': { const n = E.massBuildTo(st, ui.massSel, ui.massLvl); toast(n ? `${E.nameOf(ui.massSel)}: ${n} costruzioni accodate` : 'Niente da accodare (livello già raggiunto o risorse mancanti)', !n); return renderAll(); }
-    case 'massunit': { const n = E.massUnit(st, ui.massU, ui.massQ); toast(n ? `${ui.massQ} × ${E.nameOf(ui.massU)} accodati su ${n} colonie` : 'Nessuna colonia può costruirle ora', !n); return renderAll(); }
-    case 'massgo': toast(`${E.BLD[ui.massSel].n}: accodato su ${E.massBuild(st, ui.massSel)} colonie`); return renderAll();
+    case 'massto': { const n = E.massBuildTo(st, ui.massSel, ui.massLvl, colIds()); toast(n ? `${E.nameOf(ui.massSel)}: ${n} costruzioni accodate` : 'Niente da accodare (livello già raggiunto o risorse mancanti)', !n); return renderAll(); }
+    case 'massunit': { const n = E.massUnit(st, ui.massU, ui.massQ, colIds()); toast(n ? `${ui.massQ} × ${E.nameOf(ui.massU)} accodati su ${n} colonie` : 'Nessuna colonia può costruirle ora', !n); return renderAll(); }
+    case 'massgo': toast(`${E.BLD[ui.massSel].n}: accodato su ${E.massBuild(st, ui.massSel, colIds())} colonie`); return renderAll();
     case 'research': r = E.enqueueResearch(st, pl.id, d.id); if (!r.ok) toast(r.err, 1); return renderAll();
     case 'crs': E.cancelResearch(st); return renderAll();
     case 'unit': r = E.enqueueUnit(st, pl.id, d.id, ui.qty[d.id] || 1); if (!r.ok) toast(r.err, 1); return renderAll();
@@ -523,6 +564,12 @@ function act(a, d, el) {
     case 'cmdup': r = E.cmdPromote(st, pl.id); if (!r.ok) toast(r.err, 1); else toast('Comandante promosso'); return renderAll();
     case 'cmddis': E.cmdDismiss(st, pl.id); toast('Comandante congedato'); return renderAll();
     case 'evch': r = E.evChoose(st, +d.u, d.o); if (!r.ok) toast(r.err, 1); else toast(r.msg); return renderAll();
+    case 'colchk': ui.cs[+d.id] = !ui.cs[+d.id]; return renderMain();
+    case 'colall': for (const p of st.planets) if (!p.moon) ui.cs[p.id] = true; return renderMain();
+    case 'colnone': ui.cs = {}; return renderMain();
+    case 'coldng': ui.cs = {}; for (const x of colRows()) if (x.rk[2] < 2) ui.cs[x.p.id] = true; return renderMain();
+    case 'colsort': ui.colSort = d.k; return renderMain();
+    case 'colflt': ui.colFlt = d.k; return renderMain();
     case 'trpct': ui.tr.amt = Math.max(1, Math.floor(pl.res[ui.tr.give] * (+d.p) / 100)); return renderMain();
     case 'trade': r = E.trade(st, pl.id, ui.tr.give, ui.tr.get, ui.tr.amt); if (!r.ok) toast(r.err, 1); else toast(`Scambio concluso: +${fmt(r.got)} ${E.RN[ui.tr.get].toLowerCase()}`); return renderAll();
     case 'achf': ui.achF = d.f; return renderMain();

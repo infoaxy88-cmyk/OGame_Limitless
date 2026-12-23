@@ -224,5 +224,14 @@ st.tech.tpl = 0; E.advance(st, st.t + 1); const m0 = E.rates(st, h).ph.m; st.tec
   const big = E.newGame(62); E.advance(big, 200 * 86400); const seen = new Set(big.ev.hist.map(e => e.id)); ok(seen.size >= 8, `Varietà di eventi in 200 giorni (${seen.size} tipi)`);
 }
 
+/* ---- azioni di massa su colonie selezionate ---- */
+{
+  const m = E.newGame(71), h = m.planets[0]; h.res = { m: 1e6, c: 1e6, d: 1e6 }; h.b.by = 2; h.b.br = 2;
+  const c2 = Object.assign({}, h, { id: 77, p: 4, bq: [], sq: [], b: { by: 2, br: 2 }, res: { m: 1e6, c: 1e6, d: 1e6 }, fleet: {}, def: {} }); m.planets.push(c2);
+  ok(E.massBuild(m, 'bm', [77]) === 1 && c2.bq.length === 1 && h.bq.length === 0, 'Costruzione di massa solo sulle colonie selezionate');
+  ok(E.massBuild(m, 'bc') === 2, 'Senza selezione vale per tutte le colonie');
+  ok(E.massUnit(m, 'd_rl', 5, [h.id]) === 1 && h.sq.length === 1 && c2.sq.length === 0, 'Unità di massa solo sulla selezione');
+}
+
 console.log(fail ? `\n${fail} CONTROLLI FALLITI` : '\nTutti i controlli superati');
 process.exit(fail ? 1 : 0);

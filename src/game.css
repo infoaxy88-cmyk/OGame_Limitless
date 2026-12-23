@@ -147,3 +147,52 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .card.ach.done.bronze{border-color:var(--bronze)}.card.ach.done.silver{border-color:var(--silver)}.card.ach.done.gold{border-color:var(--gold)}.card.ach.done.platinum{border-color:var(--plat)}
 .card.ach h3{margin:0}.card.ach .ch{align-items:center}
 .card.ach .pb{height:8px}.card.ach.bronze .pb i{background:var(--bronze)}.card.ach.silver .pb i{background:var(--silver)}.card.ach.gold .pb i{background:var(--gold)}.card.ach.platinum .pb i{background:var(--plat)}
+
+/* ---------- vista colonie ---------- */
+.crow{display:grid;grid-template-columns:26px minmax(115px,1.2fr) minmax(150px,1.5fr) minmax(90px,1fr) minmax(80px,.8fr) minmax(66px,.7fr) minmax(105px,1fr) 52px;gap:8px;align-items:center;padding:7px 4px;border-bottom:1px solid var(--lo);font-size:12px;min-width:0}
+.crow>*{min-width:0}.crow.head{color:var(--dim);font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;position:sticky;top:0}
+.crow.dng{box-shadow:inset 3px 0 0 var(--red)}
+.crow .c-name{display:flex;gap:7px;align-items:center}.crow .c-name b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.crow .mini{display:grid;grid-template-columns:10px 44px minmax(0,1fr);gap:5px;align-items:center;margin:1px 0}.crow .mini .bar{height:6px;margin:0}.crow .mini span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.crow input[type=checkbox]{width:18px;height:18px}
+@media(max-width:760px){
+ .crow{grid-template-columns:30px minmax(0,1fr) minmax(0,1fr);row-gap:6px;padding:9px 6px}
+ .crow.head{display:none}
+ .crow>.c-chk{grid-row:1}.crow>.c-name{grid-column:2;grid-row:1}.crow>.c-go{grid-column:3;grid-row:1;justify-self:end}
+ .crow>.c-res{grid-column:2/-1}.crow>.c-bld,.crow>.c-force{grid-column:2}.crow>.c-yard,.crow>.c-thr{grid-column:3}
+ .crow>[data-l]::before{content:attr(data-l);display:block;color:var(--dim);font-size:10px;text-transform:uppercase;letter-spacing:.04em}
+}
+}
+
+/* ---------- smartphone ---------- */
+.mb{display:none}
+#ctl .mclk,#ctl .mb{display:none}
+html{-webkit-text-size-adjust:100%}
+.btn,.tile,.pl,#tabs .btn{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+@media(max-width:600px){
+ body{padding-block:6px 28px;padding-left:max(8px,env(safe-area-inset-left,0px));padding-right:max(8px,env(safe-area-inset-right,0px))}
+ #brand{padding:5px 9px}#brand h1{font-size:15px}#brand .sp{--z:2}
+ #bar{position:sticky;top:0;z-index:30;background:var(--bg);padding:4px 0 6px;gap:4px;margin-bottom:4px;box-shadow:0 6px 8px -6px #000}
+ #hud{flex:1 1 100%;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+ #hud .res{padding:3px 5px 4px}#hud .res.tm{display:none}
+ #hud .res .l{font-size:9.5px;white-space:nowrap;overflow:hidden}#hud .res .v{font-size:13px;line-height:1.25}#hud .res .v small{display:none}
+ #hud .res .r{display:none}#hud .res .bar{height:4px;margin:2px 0 0}
+ #ctl{flex:1 1 100%;flex-direction:row;justify-content:space-between;align-items:center;gap:6px}
+ #ctl .grp{flex-wrap:nowrap;gap:3px}#ctl .mclk{display:flex}.mclk b{font-size:11px;color:var(--yel);white-space:nowrap}
+ #ctl .btn.sm{padding:6px 7px;min-width:34px}
+ #ctl .dk{display:none}#ctl .mb{display:inline}
+ #side>p{display:none}
+ #side{gap:4px;align-items:flex-start}.pl{width:132px;height:38px;padding:3px 6px;flex:none}.pl .c{display:none}.pl img{width:22px;height:22px}
+ #ctl .grp{gap:2px}#ctl .btn.sm{padding:6px 6px;min-width:30px;font-size:11px}
+ #tabs{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin-left:-8px;margin-right:-8px;padding:0 8px;gap:3px}
+ #tabs::-webkit-scrollbar{display:none}
+ #tabs .btn{flex:none;padding:9px 12px 8px;font-size:12px;white-space:nowrap}#tabs .btn.on{padding-top:6px}
+ .btn{min-height:36px}.btn.sm{min-height:34px;padding:6px 10px;font-size:12px}
+ input,select,textarea{font-size:16px!important;min-height:38px}
+ input[type=checkbox]{min-height:0}
+ .cols{grid-template-columns:minmax(0,1fr)!important}
+ .panel{margin-bottom:8px}
+ #toast{bottom:calc(10px + env(safe-area-inset-bottom,0px))}#toast div{font-size:12px;padding:6px 10px;max-width:94vw}
+ .tiles{grid-template-columns:repeat(3,1fr)}
+ .stats{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}

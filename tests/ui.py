@@ -29,8 +29,10 @@ with sync_playwright() as p:
     ok(pg.evaluate("document.documentElement.dataset.theme") == 'dark', 'Grafica sempre scura')
     pg.click('[data-act=menu]'); pg.click('[data-act=slotsave][data-i="1"]'); ok(pg.evaluate("!!localStorage.getItem('frontiera-stellare-v1-s1')"), 'Slot di salvataggio')
     pg.click('[data-act=close]')
+    pg.evaluate("__game.act('tab',{id:'col'})"); pg.click('.crow input[type=checkbox]'); ok(pg.evaluate("Object.values(__game.ui.cs).some(Boolean)"), 'Selezione di una colonia nella vista Colonie')
+    pg.evaluate("__game.ui.cs={}")
     pg.set_viewport_size({'width': 400, 'height': 800})
-    for t in ['over', 'build', 'res', 'yard', 'def', 'fleet', 'map', 'thr', 'rep', 'emp', 'ach']:
+    for t in ['over', 'build', 'res', 'yard', 'def', 'fleet', 'map', 'thr', 'rep', 'emp', 'col', 'mkt', 'camp', 'ach']:
         pg.evaluate(f"__game.act('tab',{{id:'{t}'}})"); ok(pg.evaluate("document.documentElement.scrollWidth") <= 400, f'Nessuno scorrimento orizzontale a 400px: {t}')
     ok(not errs, 'Nessun errore JavaScript ' + str(errs)); b.close()
 sys.exit(1 if fail else 0)

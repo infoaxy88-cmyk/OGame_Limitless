@@ -68,6 +68,8 @@ Aprendo la versione ospitata su GitHub Pages (cartella `docs/`) da smartphone, i
 - **Mercato**: scambio di risorse con commissione del 20% (5% durante la visita del mercante).
 - **Comandanti**: uno per colonia (Ingegnere, Ammiraglio, Intendente, Scienziato, Capocantiere), livelli 1-3; gli slot crescono con gli achievement (1 ogni 6).
 - **Campagna**: eradica tutti gli avamposti di una galassia per liberarla (premio in risorse e niente più rinascite); liberale tutte per vincere. Punteggio finale = punti + bonus rapidità.
+- **Vista Colonie**: tabella di tutte le colonie (risorse, costruzioni, cantiere, forze, minaccia) con filtri, ordinamento, selezione e azioni di massa sulle colonie scelte.
+- **Smartphone**: barra delle risorse fissa in alto, schede scorrevoli, pulsanti più grandi e vista a schede delle colonie.
 - **Statistiche**: grafici di produzione, forze, bottino e perdite nella scheda Impero.
 - **Difesa di sistema**: ricerca a livello unico, +100% a navi e difese dove tutti i pianeti del sistema sono tuoi.
 

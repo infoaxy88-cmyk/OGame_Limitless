@@ -325,14 +325,14 @@ function buildMoon(st, pid) {
   if (pl.bq.length === 1) startBuild(st, pl);
   st.ver++; return { ok: true };
 }
-function massBuildTo(st, id, lvl) {
-  let n = 0; for (const pl of st.planets) { if (pl.moon || !BLD[id] || MOON_ONLY[id]) continue; let k = 0; while (buildInfo(st, pl, id).lvl < lvl && enqueueBuild(st, pl.id, id).ok) k++; n += k; } return n;
+function massBuildTo(st, id, lvl, ids) {
+  let n = 0; for (const pl of st.planets) { if (ids && !ids.includes(pl.id)) continue; if (pl.moon || !BLD[id] || MOON_ONLY[id]) continue; let k = 0; while (buildInfo(st, pl, id).lvl < lvl && enqueueBuild(st, pl.id, id).ok) k++; n += k; } return n;
 }
-function massUnit(st, id, qty) {
-  let n = 0; for (const pl of st.planets) if (!pl.moon && enqueueUnit(st, pl.id, id, qty).ok) n++; return n;
+function massUnit(st, id, qty, ids) {
+  let n = 0; for (const pl of st.planets) if ((!ids || ids.includes(pl.id)) && !pl.moon && enqueueUnit(st, pl.id, id, qty).ok) n++; return n;
 }
-function massBuild(st, id) {
-  let n = 0; for (const pl of st.planets) if (enqueueBuild(st, pl.id, id).ok) n++; return n;
+function massBuild(st, id, ids) {
+  let n = 0; for (const pl of st.planets) if ((!ids || ids.includes(pl.id)) && enqueueBuild(st, pl.id, id).ok) n++; return n;
 }
 
 /* -- ricerca -- */

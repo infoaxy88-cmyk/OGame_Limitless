@@ -17,6 +17,7 @@ doc = ('<!doctype html>\n<html lang="it">\n<head>\n<meta charset="utf-8">\n'
        '<link rel="manifest" href="manifest.webmanifest">\n<meta name="theme-color" content="#1f3a8a">\n'
        '<meta name="mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-capable" content="yes">\n'
        '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">\n<meta name="apple-mobile-web-app-title" content="Frontiera">\n'
+       '<style>body{padding-top:max(8px,env(safe-area-inset-top,0px));padding-bottom:max(28px,env(safe-area-inset-bottom,0px))}</style>\n'
        '<link rel="icon" href="icon-192.png">\n<link rel="apple-touch-icon" href="icon-192.png">\n'
        + head + '</head>\n<body>\n' + body + SWREG + '</body>\n</html>\n')
 out = os.path.join(root, 'docs', 'index.html')
