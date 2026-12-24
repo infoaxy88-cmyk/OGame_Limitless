@@ -309,6 +309,11 @@ st.tech.tpl = 0; E.advance(st, st.t + 1); const m0 = E.rates(st, h).ph.m; st.tec
     const rep0 = x.reports.length; E.advance(x, x.t + 20 * 86400); const rp = x.reports.find(r => r.kind === 'exp'); if (!rp) continue; seen[rp.lines[rp.lines.length - 1].slice(0, 18)] = 1;
     if (x.missions.some(m => m.type === 'expedition')) pend++; if (h.fleet.n_cl + h.fleet.n_cr + (h.fleet.n_fl || 0) <= 90) gone++; else back++; }
   ok(pend === 0, 'Tutte le spedizioni si concludono'); ok(Object.keys(seen).length >= 6, 'Esiti diversi nelle spedizioni: ' + Object.keys(seen).length); ok(back > 80 && gone > 0, `Quasi tutte le flotte rientrano (${back}), alcune si perdono (${gone})`);
+  { const cnt = [0, 0, 0]; for (let sd = 0; sd < 300; sd++) { const x = E.newGame(700 + sd), h = x.planets[0]; h.res.d = 1e6; h.fleet = { n_cr: 40 }; x.tech.tas = 0; E.advance(x, 5);
+      const ex = E.EXP_OUT; E.sendFleet(x, h.id, { n_cr: 40 }, { g: 1, s: 26, p: 1 }, 'expedition', 100); E.advance(x, x.t + 5 * 86400);
+      const rp = x.reports.find(r => r.kind === 'exp'), l = rp && rp.lines.find(z => z.startsWith('Imboscata')); if (l) cnt[l.includes('piccola') ? 0 : l.includes('media') ? 1 : 2]++; }
+    const T = cnt[0] + cnt[1] + cnt[2]; ok(T > 15 && cnt[0] / T > 0.45 && cnt[0] / T < 0.75 && cnt[1] > 0 && cnt[2] >= 0 && cnt[0] > cnt[1], 'Imboscata: dimensioni piccola/media/grande ' + cnt.join('/'));
+    ok(E.EXP_AMBUSH[0].f.n_cl === 10 && E.EXP_AMBUSH[1].f.n_cr === 1 && E.EXP_AMBUSH[2].f.n_bs === 1 && E.EXP_AMBUSH[2].f.n_cp === 20, 'Imboscata: composizioni standard'); }
   const [y, hy] = mk(402); y.tech.tas = 5; for (let i = 0; i < 4; i++) { E.sendFleet(y, hy.id, { n_cl: 2 }, { g: 1, s: 29, p: 1 }, 'expedition', 100); E.advance(y, y.t + 3 * 86400); }
   ok(y.expd['1:29'].length >= 1 && y.reports.filter(r => r.kind === 'exp').length >= 1, 'Registro del sistema esplorato e rapporti di spedizione');
   const old = JSON.parse(JSON.stringify(E.newGame(403))); delete old.expd; old.planets[0].fleet = { n_cl: 5 }; old.planets[0].res.d = 1e5; E.advance(old, 10); ok(E.sendFleet(old, 1, { n_cl: 2 }, { g: 1, s: 30, p: 1 }, 'expedition', 100).ok && (E.advance(old, old.t + 5 * 86400), true), 'Partita senza registro spedizioni: funziona');

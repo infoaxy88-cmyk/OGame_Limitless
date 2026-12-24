@@ -542,6 +542,11 @@ const dropMission = (st, m) => { const i = st.missions.indexOf(m); if (i >= 0) s
 
 /* ---------- spedizioni di esplorazione ---------- */
 const EXP_OUT = [['res', 28], ['none', 14], ['delay', 8], ['ships', 8], ['tech', 6], ['pirates', 14], ['hole', 2], ['trader', 6], ['intel', 6], ['fuel', 4]];
+const EXP_AMBUSH = [
+  { n: 'flotta piccola', f: { n_cl: 10, n_fl: 15, n_fp: 2 } },
+  { n: 'flotta media', f: { n_cp: 10, n_fl: 30, n_fp: 10, n_cr: 1 } },
+  { n: 'flotta grande', f: { n_cp: 20, n_fl: 50, n_fp: 20, n_cr: 5, n_bs: 1 } }
+];
 const expSlots = st => 1 + Math.floor((st.tech.tas || 0) / 3);
 function doExpedition(st, m, pl) {
   const to = m.to, k = to.g + ':' + to.s; st.expd = st.expd || {};
@@ -567,12 +572,10 @@ function doExpedition(st, m, pl) {
     if (st.rq.length) { const q = st.rq[0]; q.end = st.t + (q.end - st.t) * 0.8; ok = 'good'; lines.push(`Dati scientifici preziosi: ${nameOf(q.id)} termina prima.`); } else findRes();
   }
   else if (out === 'pirates') {
-    const fv = valueOf(m.fleet), tv = fv * (0.35 + 0.65 * rnd(st)), D = {};
-    for (const [u, sh] of [['n_fl', 0.5], ['n_fp', 0.3], ['n_cr', 0.2]]) { const uc = UNITS[u].cost, n = Math.floor(tv * sh / (uc[0] + uc[1] + uc[2])); if (n > 0) D[u] = n; }
-    if (!Object.keys(D).length) lines.push('Avete avvistato dei pirati, ma vi hanno ignorati.');
-    else {
-      lines.push(`Imboscata pirata: ${Object.keys(D).map(i => D[i] + ' × ' + UNITS[i].n).join(', ')}.`);
-      const res = battle({ units: m.fleet, tech: playerTech(st), mul: admMul(pl) }, { units: D, tech: pirateBase(Math.max(1, Math.min(pirateCap(st), 10))).tech }, () => rnd(st));
+    const r = rnd(st), sz = r < 0.6 ? 0 : r < 0.9 ? 1 : 2, D = Object.assign({}, EXP_AMBUSH[sz].f);
+    {
+      lines.push(`Imboscata pirata, ${EXP_AMBUSH[sz].n}: ${Object.keys(D).map(i => D[i] + ' × ' + UNITS[i].n).join(', ')}.`);
+      const res = battle({ units: m.fleet, tech: playerTech(st), mul: admMul(pl) }, { units: D, tech: pirateBase(4).tech }, () => rnd(st));
       const aLost = lost(res.a0, res.aL), dLost = lost(res.d0, res.dL); bump(st, 'lostV', valueOf(aLost)); bump(st, 'killV', valueOf(dLost)); m.fleet = clean(res.aL);
       lines.push(`Perdite tue: ${valueOf(aLost)} risorse di navi. Perdite pirata: ${valueOf(dLost)}.`);
       if (!Object.keys(m.fleet).length) { gone = true; ok = 'bad'; lines.push('La flotta è stata distrutta.'); }
@@ -1272,7 +1275,7 @@ function empireTotals(st) {
 
 const api = {
   H, NG, NS, NP, RES, RN, BLD, TECH, SHIP, DEF, UNITS, SHIP_IDS, DEF_IDS, nameOf, newGame, advance, worldAt, tileState, dist, key,
-  planetById, planetAt, moonOf, expSlots, EXP_OUT, createMoon, PHALANX_COST, jgCooldown, phalanxRange, KINDFX, kindFx, MOONFX, moonType, phalanxCost, colonyCount, fieldsOf, usedFields, TUNE, CMD, CMD_MAX, cmdSlots, cmdCount, cmdCost, cmdHire, cmdPromote, cmdDismiss, EVT, CHOICE_DEF, mkChoice, choiceView, evChoose, evActive, runEvent, PRICE, tradeFee, tradeQuote, trade, campInfo, campCheck, finalScore, sampleHist, RESPAWN_P, satEnergy, labPower, SAT, SAT_IDS, YARD_IDS, MOON, MOON_B, MOON_ONLY, DRIVE_BONUS, PHALANX_COST, buildAllowed, moonInfo, buildMoon, phalanxScan, phalanxRange, jumpFleet, jgCooldown, rates, energyInfo, solarNeeded, energyUse, energyGen, fusionDeut, capOf, empireFactor, labLevel, buildInfo, enqueueBuild, cancelBuild, systemInfo, defenseMul, ACH, ACH_RANKS, ACH_REWARD, achReward, achClaim, achStatus, achCheck, massBuild, massBuildTo, massUnit, OTYPE, baseOf, researchInfo, enqueueResearch, cancelResearch,
+  planetById, planetAt, moonOf, expSlots, EXP_OUT, EXP_AMBUSH, createMoon, PHALANX_COST, jgCooldown, phalanxRange, KINDFX, kindFx, MOONFX, moonType, phalanxCost, colonyCount, fieldsOf, usedFields, TUNE, CMD, CMD_MAX, cmdSlots, cmdCount, cmdCost, cmdHire, cmdPromote, cmdDismiss, EVT, CHOICE_DEF, mkChoice, choiceView, evChoose, evActive, runEvent, PRICE, tradeFee, tradeQuote, trade, campInfo, campCheck, finalScore, sampleHist, RESPAWN_P, satEnergy, labPower, SAT, SAT_IDS, YARD_IDS, MOON, MOON_B, MOON_ONLY, DRIVE_BONUS, PHALANX_COST, buildAllowed, moonInfo, buildMoon, phalanxScan, phalanxRange, jumpFleet, jgCooldown, rates, energyInfo, solarNeeded, energyUse, energyGen, fusionDeut, capOf, empireFactor, labLevel, buildInfo, enqueueBuild, cancelBuild, systemInfo, defenseMul, ACH, ACH_RANKS, ACH_REWARD, achReward, achClaim, achStatus, achCheck, massBuild, massBuildTo, massUnit, OTYPE, baseOf, researchInfo, enqueueResearch, cancelResearch,
   unitInfo, unitCost, maxAffordable, enqueueUnit, cancelUnit, flightInfo, sendFleet, recall, maxSlots, usedSlots, shipSpeed, capacity,
   pirateBase, pirateCap, reachOf, threats, empireTotals, score, reqList, battle, canPay, valueOf,
 };
