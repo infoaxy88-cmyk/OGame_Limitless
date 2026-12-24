@@ -812,6 +812,8 @@ function doExpedition(st, m, pl) {
       const res = battle({ units: m.fleet, tech: playerTech(st), mul: admMul(pl) }, { units: D, tech: pirateBase(4).tech }, () => rnd(st));
       const aLost = lost(res.a0, res.aL), dLost = lost(res.d0, res.dL); bump(st, 'lostV', valueOf(aLost)); bump(st, 'killV', valueOf(dLost)); m.fleet = clean(res.aL);
       lines.push(`Perdite tue: ${valueOf(aLost)} risorse di navi. Perdite pirata: ${valueOf(dLost)}.`);
+      const dk = key(pl.g, pl.s, pl.p), db0 = st.debris[dk] || { m: 0, c: 0 }, m0 = db0.m, c0 = db0.c; addDebris(st, pl, aLost, dLost);
+      const db1 = st.debris[dk]; if (db1 && db1.m + db1.c > m0 + c0) lines.push(`I relitti della battaglia finiscono in orbita attorno a ${pl.name} [${pl.g}:${pl.s}:${pl.p}]: ${Math.floor(db1.m - m0)} metallo e ${Math.floor(db1.c - c0)} cristallo di detriti, raccoglibili con le Riciclatrici.`);
       if (!Object.keys(m.fleet).length) { gone = true; ok = 'bad'; lines.push('La flotta è stata distrutta.'); }
       else if (res.winner === 'a') { ok = 'good'; const bonus = Math.min(capLeft(), Math.floor(valueOf(dLost) * 0.4)); m.cargo.m += bonus; lines.push(`Vittoria! Recuperati ${bonus} metallo dai relitti.`); }
       else { ok = 'bad'; lines.push('Siete riusciti a sganciarvi dopo uno scontro incerto.'); }
