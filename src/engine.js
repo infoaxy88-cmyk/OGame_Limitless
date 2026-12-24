@@ -210,6 +210,26 @@ const energyUse = (id, l) => id === 'bm' || id === 'bc' ? 10 * l * Math.pow(1.1,
 const energyGen = (st, id, l) => id === 'bs' ? 20 * l * Math.pow(1.1, l) : id === 'bf' ? 30 * l * Math.pow(1.05 + 0.01 * (st.tech.ten || 0), l) : 0;
 const fusionDeut = l => 10 * l * Math.pow(1.1, l);
 const mineBase = (pl, id, l) => id === 'bm' ? 30 * l * Math.pow(1.1, l) : id === 'bc' ? 20 * l * Math.pow(1.1, l) : id === 'bd' ? 10 * l * Math.pow(1.1, l) * (1.44 - 0.004 * pl.temp) : 0;
+/* effetti del tipo di pianeta: derivati da pl.kind, quindi validi anche per i salvataggi esistenti */
+const KINDFX = {
+  terra: { m: 1.05, c: 1.05, d: 1, e: 1 },
+  ocean: { m: 1, c: 1.12, d: 1.05, e: 1 },
+  desert: { m: 1.12, c: 1, d: 1, e: 1.12 },
+  lava: { m: 1.05, c: 1, d: 1, e: 1.25 },
+  ice: { m: 1, c: 1, d: 1.25, e: 0.9 },
+  gas: { m: 0.85, c: 0.9, d: 1.4, e: 1 }
+};
+const kindFx = pl => KINDFX[pl.kind] || KINDFX.terra;
+/* tipo di luna: dipende dal pianeta madre (anche per lune gia' esistenti) */
+const MOONFX = {
+  cristallina: { phR: 1.25, phC: 1, jg: 1 },
+  ferrosa: { phR: 1, phC: 1, jg: 0.8 },
+  ghiacciata: { phR: 1, phC: 0.5, jg: 1 }
+};
+function moonType(st, mo) {
+  const par = mo && mo.moon ? planetById(st, mo.parent) : null, k = par ? par.kind : 'terra';
+  return k === 'lava' || k === 'desert' ? 'ferrosa' : k === 'ice' || k === 'gas' ? 'ghiacciata' : 'cristallina';
+}
 function rates(st, pl) {
   if (pl.moon) return { m: 0, c: 0, d: 0, ph: { m: 0, c: 0, d: 0 }, f: 1, genE: 0, useE: 0, use: { bm: 0, bc: 0, bd: 0 }, gen: { bs: 0, bf: 0, ss: 0 }, fusionOn: false, dCons: 0 };
   const L = id => pl.b[id] || 0, ef = empireFactor(st), tpl = st.tech.tpl || 0;
@@ -218,12 +238,13 @@ function rates(st, pl) {
   const useE = use.bm + use.bc + use.bd;
   const fusionOn = eF > 0 && pl.res.d > 1e-6;
   const evE = evMul(st, 'energy'), evF = evMul(st, 'energyF'), sk = st.ev.act.find(a => a.id === 'strike' && a.pid === pl.id && a.until > st.t), ce = (cmdIs(pl, 'eng') ? 1 + 0.1 * pl.cmd.lv : 1) * (sk ? (cmdIs(pl, 'eng') ? 0.65 : 0.3) : 1), evP = evMul(st, 'prod');
-  const gen = { bs: energyGen(st, 'bs', es) * evE, bf: fusionOn ? energyGen(st, 'bf', eF) * evE * evF : 0, ss: (pl.fleet.n_ss || 0) * satEnergy(pl) * evE * evF };
+  const kfx = kindFx(pl);
+  const gen = { bs: energyGen(st, 'bs', es) * evE * kfx.e, bf: fusionOn ? energyGen(st, 'bf', eF) * evE * evF * kfx.e : 0, ss: (pl.fleet.n_ss || 0) * satEnergy(pl) * evE * evF * kfx.e };
   const genE = gen.bs + gen.bf + gen.ss;
   const f = useE <= 0 ? 1 : Math.min(1, genE / useE);
-  const m = (30 + mineBase(pl, 'bm', em) * f * (1 + 0.01 * tpl)) * ef * ce * evP;
-  const c = (15 + mineBase(pl, 'bc', ec) * f * (1 + 0.0066 * tpl)) * ef * ce * evP;
-  const dProd = mineBase(pl, 'bd', ed) * f * ef * ce * evMul(st, 'dprod') * (1 + 0.0033 * tpl);
+  const m = (30 + mineBase(pl, 'bm', em) * f * (1 + 0.01 * tpl)) * ef * ce * evP * kfx.m;
+  const c = (15 + mineBase(pl, 'bc', ec) * f * (1 + 0.0066 * tpl)) * ef * ce * evP * kfx.c;
+  const dProd = mineBase(pl, 'bd', ed) * f * ef * ce * evMul(st, 'dprod') * (1 + 0.0033 * tpl) * kfx.d;
   const dCons = fusionOn ? fusionDeut(eF) : 0;
   return { m: m / H, c: c / H, d: (dProd - dCons) / H, ph: { m, c, d: dProd - dCons }, f, genE, useE, use, gen, fusionOn, dCons };
 }
@@ -560,14 +581,16 @@ function addDebris(st, loc, ...losts) {
   if (m + c < 1) return;
   const k = key(loc.g, loc.s, loc.p), d = st.debris[k] || (st.debris[k] = { m: 0, c: 0 }); d.m += m; d.c += c;
 }
-const phalanxRange = pl => (pl.b.ph || 0) > 0 ? pl.b.ph * pl.b.ph - 1 : -1;
+const phalanxRange = (pl, st) => (pl.b.ph || 0) > 0 ? Math.floor((pl.b.ph * pl.b.ph - 1) * (st ? MOONFX[moonType(st, pl)].phR : 1)) : -1;
+const phalanxCost = (pl, st) => Math.round(PHALANX_COST * (st ? MOONFX[moonType(st, pl)].phC : 1));
 function phalanxScan(st, pid, okey) {
   const pl = planetById(st, pid), o = st.outposts[okey];
   if (!pl || !pl.moon || !(pl.b.ph > 0)) return { ok: false, err: 'Serve una falange sensoriale' };
   if (!o) return { ok: false, err: 'Avamposto non trovato' };
-  if (o.g !== pl.g || Math.abs(o.s - pl.s) > phalanxRange(pl)) return { ok: false, err: 'Fuori portata' };
-  if (pl.res.d < PHALANX_COST) return { ok: false, err: 'Servono 5.000 deuterio sulla luna' };
-  pl.res.d -= PHALANX_COST; touch(st, o);
+  if (o.g !== pl.g || Math.abs(o.s - pl.s) > phalanxRange(pl, st)) return { ok: false, err: 'Fuori portata' };
+  const pc = phalanxCost(pl, st);
+  if (pl.res.d < pc) return { ok: false, err: 'Servono ' + pc.toLocaleString('it-IT') + ' deuterio sulla luna' };
+  pl.res.d -= pc; touch(st, o);
   const it = { t: st.t, level: o.level, key: o.key, loot: { m: Math.floor(o.loot.m), c: Math.floor(o.loot.c), d: Math.floor(o.loot.d) }, fleet: {}, def: {}, away: Object.assign({}, o.away) };
   for (const id in o.fleet) if (o.fleet[id] >= 1) it.fleet[id] = Math.floor(o.fleet[id]);
   for (const id in o.def) if (o.def[id] >= 1) it.def[id] = Math.floor(o.def[id]);
@@ -578,7 +601,7 @@ function phalanxScan(st, pid, okey) {
   addReport(st, { kind: 'spy', ok: 'neutral', title: `Falange ${o.key}`, lines, intel: it });
   bump(st, 'scans'); return { ok: true };
 }
-const jgCooldown = pl => 3600 * Math.pow(0.9, Math.max(0, (pl.b.jg || 1) - 1));
+const jgCooldown = (pl, st) => 3600 * Math.pow(0.9, Math.max(0, (pl.b.jg || 1) - 1)) * (st ? MOONFX[moonType(st, pl)].jg : 1);
 function jumpFleet(st, fromId, toId, fleet) {
   const a = planetById(st, fromId), b = planetById(st, toId);
   if (!a || !b || !a.moon || !b.moon || a.id === b.id) return { ok: false, err: 'Servono due lune diverse' };
@@ -588,7 +611,7 @@ function jumpFleet(st, fromId, toId, fleet) {
   for (const id in fleet || {}) { const n = Math.min(Math.floor(fleet[id]), a.fleet[id] || 0); if (n > 0 && SHIP[id]) moved[id] = n; }
   if (!Object.keys(moved).length) return { ok: false, err: 'Seleziona almeno una nave' };
   for (const id in moved) { addTo(a.fleet, id, -moved[id]); addTo(b.fleet, id, moved[id]); }
-  a.jgReady = b.jgReady = st.t + Math.max(jgCooldown(a), jgCooldown(b));
+  a.jgReady = b.jgReady = st.t + Math.max(jgCooldown(a, st), jgCooldown(b, st));
   bump(st, 'jumps'); log(st, `Salto: flotta spostata da ${a.name} a ${b.name}.`, 'ok'); st.ver++; return { ok: true };
 }
 function doSpy(st, m, o) {
@@ -1085,7 +1108,7 @@ function empireTotals(st) {
 
 const api = {
   H, NG, NS, NP, RES, RN, BLD, TECH, SHIP, DEF, UNITS, SHIP_IDS, DEF_IDS, nameOf, newGame, advance, worldAt, tileState, dist, key,
-  planetById, planetAt, moonOf, colonyCount, fieldsOf, usedFields, TUNE, CMD, CMD_MAX, cmdSlots, cmdCount, cmdCost, cmdHire, cmdPromote, cmdDismiss, EVT, CHOICE_DEF, mkChoice, choiceView, evChoose, evActive, runEvent, PRICE, tradeFee, tradeQuote, trade, campInfo, campCheck, finalScore, sampleHist, RESPAWN_P, satEnergy, labPower, SAT, SAT_IDS, YARD_IDS, MOON, MOON_B, MOON_ONLY, DRIVE_BONUS, PHALANX_COST, buildAllowed, moonInfo, buildMoon, phalanxScan, phalanxRange, jumpFleet, jgCooldown, rates, energyInfo, solarNeeded, energyUse, energyGen, fusionDeut, capOf, empireFactor, labLevel, buildInfo, enqueueBuild, cancelBuild, systemInfo, defenseMul, ACH, ACH_RANKS, ACH_REWARD, achReward, achClaim, achStatus, achCheck, massBuild, massBuildTo, massUnit, OTYPE, baseOf, researchInfo, enqueueResearch, cancelResearch,
+  planetById, planetAt, moonOf, createMoon, PHALANX_COST, jgCooldown, phalanxRange, KINDFX, kindFx, MOONFX, moonType, phalanxCost, colonyCount, fieldsOf, usedFields, TUNE, CMD, CMD_MAX, cmdSlots, cmdCount, cmdCost, cmdHire, cmdPromote, cmdDismiss, EVT, CHOICE_DEF, mkChoice, choiceView, evChoose, evActive, runEvent, PRICE, tradeFee, tradeQuote, trade, campInfo, campCheck, finalScore, sampleHist, RESPAWN_P, satEnergy, labPower, SAT, SAT_IDS, YARD_IDS, MOON, MOON_B, MOON_ONLY, DRIVE_BONUS, PHALANX_COST, buildAllowed, moonInfo, buildMoon, phalanxScan, phalanxRange, jumpFleet, jgCooldown, rates, energyInfo, solarNeeded, energyUse, energyGen, fusionDeut, capOf, empireFactor, labLevel, buildInfo, enqueueBuild, cancelBuild, systemInfo, defenseMul, ACH, ACH_RANKS, ACH_REWARD, achReward, achClaim, achStatus, achCheck, massBuild, massBuildTo, massUnit, OTYPE, baseOf, researchInfo, enqueueResearch, cancelResearch,
   unitInfo, unitCost, maxAffordable, enqueueUnit, cancelUnit, flightInfo, sendFleet, recall, maxSlots, usedSlots, shipSpeed, capacity,
   pirateBase, pirateCap, reachOf, threats, empireTotals, score, reqList, battle, canPay, valueOf,
 };

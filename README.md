@@ -118,3 +118,7 @@ Effetti sonori, altri tipi di missione (riciclaggio, esplorazione), luna e stazi
 
 
 **Difesa di sistema** (ricerca, livello unico: 1,5M metallo, 3M cristallo, 1,5M deuterio): +100% ad attacco, scudi e struttura di navi e difese che difendono in un sistema dove ogni pianeta è del giocatore.
+
+## Tipi di pianeta e di luna
+
+Ogni tipo di pianeta ha effetti propri (derivati dal campo `kind`, quindi attivi anche nelle partite già salvate): terrestre metallo/cristallo +5%; oceanico cristallo +12%, deuterio +5%; desertico metallo +12%, energia +12%; vulcanico energia +25%, metallo +5%; ghiacciato deuterio +25%, energia −10%; gassoso deuterio +40%, metallo −15%, cristallo −10%. Le lune hanno un tipo che dipende dal pianeta madre: cristallina (falange +25% di portata), ferrosa (portale iperspaziale −20% di ricarica), ghiacciata (scansioni a metà costo). I salvataggi vecchi vengono completati da `migrate()` e provati in `tests/ui.py`.

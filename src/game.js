@@ -30,8 +30,15 @@ const dist2 = (a, b) => E.dist(a, b);
 /* ---------- salvataggio ---------- */
 function snapshot() { return JSON.stringify({ v: 2, real: Date.now(), speed: ui.speed, paused: ui.paused, sel: ui.sel, seen: ui.seen, st }, (k, v) => k[0] === '_' ? undefined : v); }
 function save() { try { localStorage.setItem(SAVE, snapshot()); } catch (e) { } }
+const MOONT = { cristallina: 'Luna cristallina', ferrosa: 'Luna ferrosa', ghiacciata: 'Luna ghiacciata' };
+const pct = x => (x >= 1 ? '+' : '−') + Math.round(Math.abs(x - 1) * 100) + '%';
+function kindFxText(pl) {
+  if (pl.moon) { const t = E.moonType(st, pl), f = E.MOONFX[t], a = []; if (f.phR > 1) a.push('portata falange ' + pct(f.phR)); if (f.phC < 1) a.push('costo scansione ' + pct(f.phC)); if (f.jg < 1) a.push('ricarica portale ' + pct(f.jg)); return `<b>${MOONT[t]}</b> (dal pianeta madre): ${a.join(', ')}.`; }
+  const f = E.kindFx(pl), a = [['metallo', f.m], ['cristallo', f.c], ['deuterio', f.d], ['energia', f.e]].filter(x => x[1] !== 1).map(x => `<span class="${x[1] > 1 ? 'good' : 'bad'}">${x[0]} ${pct(x[1])}</span>`);
+  return `<b>${KIND[pl.kind]}</b>: ${a.length ? a.join(', ') : 'nessun effetto particolare'}.`;
+}
 function parseSave(raw) { const d = JSON.parse(raw); if (!d || !d.st || !Array.isArray(d.st.planets) || !d.st.outposts) throw new Error('Salvataggio non valido'); d.old = (d.v || 1) < 2; return d; }
-function migrate(s) { s.ev = s.ev || { next: s.t + 14 * 3600, act: [], hist: [] }; s.ev.pend = s.ev.pend || []; s.ev.uid = s.ev.uid || 0; s.camp = s.camp || { lib: {}, won: null, final: null }; s.camp.k = s.camp.k || {}; s.hist = s.hist || []; s.hnext = s.hnext || s.t; s.hint = s.hint || 7200; s.debris = s.debris || {}; s.goals = s.goals || {}; s.cleared = s.cleared || {}; s.respawn = s.respawn || []; s.ach = s.ach || {}; s.achClaimed = s.achClaimed || {}; for (const p of s.planets) { p.b = p.b || {}; p.bq = p.bq || []; p.sq = p.sq || []; p.fleet = p.fleet || {}; p.def = p.def || {}; } for (const k in s.outposts) s.outposts[k].type = s.outposts[k].type || 'raider'; }
+function migrate(s) { s.ev = s.ev || { next: s.t + 14 * 3600, act: [], hist: [] }; s.ev.pend = s.ev.pend || []; s.ev.uid = s.ev.uid || 0; s.camp = s.camp || { lib: {}, won: null, final: null }; s.camp.k = s.camp.k || {}; s.hist = s.hist || []; s.hnext = s.hnext || s.t; s.hint = s.hint || 7200; s.debris = s.debris || {}; s.goals = s.goals || {}; s.cleared = s.cleared || {}; s.respawn = s.respawn || []; s.ach = s.ach || {}; s.achClaimed = s.achClaimed || {}; for (const p of s.planets) { if (!p.kind) { let w = null; try { w = p.moon ? null : E.worldAt(s, p.g, p.s, p.p); } catch (e) { } p.kind = p.moon ? 'moon' : (w && w.kind) || 'terra'; } p.b = p.b || {}; p.bq = p.bq || []; p.sq = p.sq || []; p.fleet = p.fleet || {}; p.def = p.def || {}; } for (const k in s.outposts) s.outposts[k].type = s.outposts[k].type || 'raider'; }
 function apply(d) { st = d.st; ui.speed = d.speed || 100; ui.paused = !!d.paused; migrate(st); ui.sel = d.sel || 1; ui.seen = d.seen || 0; if (!E.planetById(st, ui.sel)) ui.sel = st.planets[0].id; const p = P(); ui.mapG = p.g; ui.mapS = p.s; }
 function fresh() { st = E.newGame(); E.advance(st, 1); ui.sel = 1; ui.seen = 0; ui.mapG = 1; ui.mapS = 25; ui.tab = 'over'; F.ships = {}; }
 
@@ -148,8 +155,8 @@ function moonOverTab(pl) {
   const rs = RES.map(k => `<span><i class="dot ${k}"></i> ${E.RN[k]}</span><b style="font-weight:700">${fmt(pl.res[k])}</b><span class="dim">max ${fmt(E.capOf(pl, k))}</span>`).join('');
   let ph = '';
   if (pl.b.ph > 0) {
-    const rg = E.phalanxRange(pl), list = Object.values(st.outposts).filter(o => o.g === pl.g && Math.abs(o.s - pl.s) <= rg).sort((a, b) => dist2(pl, a) - dist2(pl, b));
-    ph = `<div class="panel"><h2>Falange sensoriale</h2><p class="dim" style="margin:0 0 8px">Portata ${rg} sistemi. Ogni scansione costa ${fmt(E.PHALANX_COST)} deuterio dalla luna e mostra flotte e difese dell'avamposto, comprese le incursioni in volo.</p>${list.length ? list.map(o => { const it = st.intel[o.key]; return `<div class="slot"><span class="ic">${ico('p_base', 3)}</span><span class="tx"><b>LIV ${o.level}</b> [${o.key}]<br><span class="dim">${it ? 'Ultima scansione ' + dur(st.t - it.t) + ' fa' : 'Mai spiato'}</span></span><span class="ac"><button class="btn sm" data-act="phalanx" data-key="${o.key}" data-cb="0,0,${E.PHALANX_COST}">Scansiona</button></span></div>`; }).join('') : '<p class="dim">Nessun avamposto nel raggio.</p>'}</div>`;
+    const rg = E.phalanxRange(pl, st), pcost = E.phalanxCost(pl, st), list = Object.values(st.outposts).filter(o => o.g === pl.g && Math.abs(o.s - pl.s) <= rg).sort((a, b) => dist2(pl, a) - dist2(pl, b));
+    ph = `<div class="panel"><h2>Falange sensoriale</h2><p class="dim" style="margin:0 0 8px">Portata ${rg} sistemi. Ogni scansione costa ${fmt(pcost)} deuterio dalla luna e mostra flotte e difese dell'avamposto, comprese le incursioni in volo.</p>${list.length ? list.map(o => { const it = st.intel[o.key]; return `<div class="slot"><span class="ic">${ico('p_base', 3)}</span><span class="tx"><b>LIV ${o.level}</b> [${o.key}]<br><span class="dim">${it ? 'Ultima scansione ' + dur(st.t - it.t) + ' fa' : 'Mai spiato'}</span></span><span class="ac"><button class="btn sm" data-act="phalanx" data-key="${o.key}" data-cb="0,0,${pcost}">Scansiona</button></span></div>`; }).join('') : '<p class="dim">Nessun avamposto nel raggio.</p>'}</div>`;
   }
   let jg = '';
   if (pl.b.jg > 0) {
@@ -173,7 +180,7 @@ function overTab() {
   const th = E.threats(st, pl).sort((a, b) => dist2(pl, a) - dist2(pl, b));
   const row = (k, nm) => { const cap = E.capOf(pl, k), f = pl.res[k] / cap; return `<span><i class="dot ${k}"></i> ${nm}</span><div class="bar ${f >= 1 ? 'full' : f > .9 ? 'hi' : ''}"><i style="width:${Math.min(100, f * 100)}%"></i></div><span>${sg(r.ph[k])}/h</span>`; };
   return `<div class="hint">${ico('star', 2)}<span><b>${hn.lab}</b>${esc(hn.txt)}</span></div>
-  <div class="cols"><div class="panel"><h2>Pianeta</h2><div class="planet-head">${plimg(pl.kind, pl.v, 96)}<div><input class="name" type="text" id="pname" data-in="rename" value="${esc(pl.name)}" maxlength="22" aria-label="Nome del pianeta"><p class="dim" style="margin:6px 0 2px">[${pl.g}:${pl.s}:${pl.p}] · ${KIND[pl.kind]} · ${pl.temp}°C</p><p style="margin:2px 0">Campi ${used}/${E.fieldsOf(pl)}</p></div></div>
+  <div class="cols"><div class="panel"><h2>Pianeta</h2><div class="planet-head">${plimg(pl.kind, pl.v, 96)}<div><input class="name" type="text" id="pname" data-in="rename" value="${esc(pl.name)}" maxlength="22" aria-label="Nome del pianeta"><p class="dim" style="margin:6px 0 2px">[${pl.g}:${pl.s}:${pl.p}] · ${KIND[pl.kind]} · ${pl.temp}°C</p><p style="margin:2px 0">Campi ${used}/${E.fieldsOf(pl)}</p></div></div><p class="dim" style="margin:8px 0 0">${kindFxText(pl)}</p>
   <h3 style="margin:8px 0 6px;color:var(--yel)">Produzione</h3><div class="prod">${row('m', 'Metallo')}${row('c', 'Cristallo')}${row('d', 'Deuterio')}</div>
   ${ef < 1 ? `<p class="warn">Gestione impero: produzione e ricerca al ${Math.round(ef * 100)}%.</p>` : ''}</div>${energyPanel(pl, r)}</div>
   ${evBanner()}${sysDefPanel(pl)}${cmdPanel(pl)}

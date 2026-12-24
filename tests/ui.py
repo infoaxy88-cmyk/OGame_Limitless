@@ -34,5 +34,17 @@ with sync_playwright() as p:
     pg.set_viewport_size({'width': 400, 'height': 800})
     for t in ['over', 'build', 'res', 'yard', 'def', 'fleet', 'map', 'thr', 'rep', 'emp', 'col', 'mkt', 'camp', 'ach']:
         pg.evaluate(f"__game.act('tab',{{id:'{t}'}})"); ok(pg.evaluate("document.documentElement.scrollWidth") <= 400, f'Nessuno scorrimento orizzontale a 400px: {t}')
+    # salvataggio di una versione precedente (senza eventi, campagna, storico, comandanti ecc.)
+    old = pg.evaluate("""()=>{const st=JSON.parse(JSON.stringify(__game.st()));for(const k of ['ev','camp','hist','hnext','hint','goals','cleared','respawn','ach','achClaimed'])delete st[k];
+      for(const p of st.planets){delete p.cmd;delete p.kind;}
+      return JSON.stringify({v:2,speed:100,paused:true,sel:1,seen:0,st})}""")
+    pg2 = b.new_context(viewport={'width': 1280, 'height': 900}).new_page(); errs2 = []; pg2.on('pageerror', lambda e: errs2.append(str(e)))
+    pg2.goto('file://' + page); pg2.evaluate("(o)=>localStorage.setItem('frontiera-stellare-v1',o)", old); pg2.reload(); pg2.wait_for_timeout(600)
+    pg2.evaluate("()=>{const E=__game.E,st=__game.st();E.advance(st,st.t+86400);__game.renderAll()}")
+    for t in ['over', 'build', 'emp', 'col', 'camp', 'mkt', 'map']:
+        pg2.evaluate(f"__game.act('tab',{{id:'{t}'}})")
+    pg2.evaluate("__game.act('tab',{id:'over'})")
+    ok(not errs2, 'Salvataggio vecchio: nessun errore JavaScript ' + str(errs2))
+    ok('nessun effetto' in pg2.inner_text('#main') or 'metallo' in pg2.inner_text('#main'), 'Salvataggio vecchio: effetto del tipo di pianeta visibile')
     ok(not errs, 'Nessun errore JavaScript ' + str(errs)); b.close()
 sys.exit(1 if fail else 0)

@@ -233,5 +233,30 @@ st.tech.tpl = 0; E.advance(st, st.t + 1); const m0 = E.rates(st, h).ph.m; st.tec
   ok(E.massUnit(m, 'd_rl', 5, [h.id]) === 1 && h.sq.length === 1 && c2.sq.length === 0, 'Unità di massa solo sulla selezione');
 }
 
+/* ---- tipi di pianeta e di luna ---- */
+{
+  const w = E.newGame(81), h = w.planets[0]; h.b.bm = 10; h.b.bd = 10; h.b.bs = 40; h.b.bc = 8;
+  const res = k => { h.kind = k; return E.rates(w, h); };
+  const base = res('terra'), ice = res('ice'), gas = res('gas'), lava = res('lava'), desert = res('desert');
+  ok(ice.d > base.d * 1.15, 'Pianeta ghiacciato: più deuterio');
+  ok(gas.d > ice.d && gas.m < base.m, 'Gigante gassoso: deuterio massimo, metallo ridotto');
+  ok(lava.genE > base.genE * 1.2, 'Pianeta vulcanico: più energia');
+  ok(desert.m > base.m, 'Pianeta desertico: più metallo');
+  h.kind = 'sconosciuto'; ok(E.rates(w, h).m > 0, 'Tipo sconosciuto: nessun errore');
+  h.kind = 'terra';
+  const c2 = Object.assign({}, h, { id: 90, p: 5, kind: 'ice', b: {}, bq: [], sq: [], res: { m: 0, c: 0, d: 0 }, fleet: {}, def: {} }); w.planets.push(c2);
+  const mo = E.createMoon(w, c2); mo.b.ph = 4; mo.b.jg = 3;
+  ok(E.moonType(w, mo) === 'ghiacciata' && E.phalanxCost(mo, w) === E.PHALANX_COST / 2, 'Luna ghiacciata: scansioni a metà prezzo');
+  c2.kind = 'terra'; ok(E.moonType(w, mo) === 'cristallina' && E.phalanxRange(mo, w) > E.phalanxRange(mo), 'Luna cristallina: falange più lunga');
+  c2.kind = 'lava'; ok(E.moonType(w, mo) === 'ferrosa' && E.jgCooldown(mo, w) < E.jgCooldown(mo), 'Luna ferrosa: portale più rapido');
+}
+/* ---- salvataggio vecchio: lo stato senza i campi nuovi continua a funzionare nel motore ---- */
+{
+  const o = JSON.parse(JSON.stringify(E.newGame(82))); E.advance(o, 3600);
+  const mo = E.createMoon(o, o.planets[0]);
+  ok(!!mo && E.moonType(o, mo) === 'cristallina', 'Luna di una partita esistente: tipo derivato dal pianeta madre');
+  const r = E.rates(o, o.planets[0]); ok(r.m > 0 && isFinite(r.d), 'Produzione calcolata su pianeti già salvati');
+}
+
 console.log(fail ? `\n${fail} CONTROLLI FALLITI` : '\nTutti i controlli superati');
 process.exit(fail ? 1 : 0);
