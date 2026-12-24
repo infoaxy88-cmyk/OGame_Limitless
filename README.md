@@ -28,7 +28,7 @@ La partita si salva da sola nel browser (`localStorage`). Dal menu puoi esportar
 - **Code di massa**: in Impero puoi accodare un edificio fino a un livello, o una quantità di unità, su tutte le colonie.
 - **Obiettivi ripetibili**: finita la lista di 18 traguardi parte una serie di sfide (avamposti eradicati, colonie).
 - **Interfaccia**: mappa a griglia del sistema, filtri e pulizia dei rapporti, scorciatoie (1-9 e 0 per le schede, [ ] per le colonie, P pausa, ? aiuto), 3 slot di salvataggio, migrazione dei vecchi salvataggi.
-- **Achievement**: 50 traguardi (20 bronzo, 15 argento, 10 oro, 5 platino) nella scheda Achievement, con una barra a quattro gradi: Bronzo a 12 sbloccati, Argento a 25, Oro a 38, Platino a 50. Gli sblocchi sono permanenti e vengono salvati con la partita. Ogni achievement dà un premio in risorse (bronzo 5.000/2.500/1.000, argento ×10, oro ×100, platino ×1000, con un +5% per ogni traguardo successivo dello stesso grado), da riscuotere sulla colonia selezionata.
+- **Achievement**: 75 traguardi (22 bronzo, 23 argento, 19 oro, 11 platino) nella scheda Achievement, con una barra a quattro gradi: Bronzo a 18 sbloccati, Argento a 38, Oro a 57, Platino a 75. Gli sblocchi sono permanenti e vengono salvati con la partita. Ogni achievement dà un premio in risorse (bronzo 5.000/2.500/1.000, argento ×10, oro ×100, platino ×1000, con un +5% per ogni traguardo successivo dello stesso grado), da riscuotere sulla colonia selezionata.
 - **Tempo**: velocità da pausa a x1000 (predefinita x100). A pagina chiusa il tempo scorre a x10, fino a 7 giorni di gioco, con un riepilogo al ritorno.
 
 ## Struttura
@@ -122,3 +122,7 @@ Effetti sonori, altri tipi di missione (riciclaggio, esplorazione), luna e stazi
 ## Tipi di pianeta e di luna
 
 Ogni tipo di pianeta ha effetti propri (derivati dal campo `kind`, quindi attivi anche nelle partite già salvate): terrestre metallo/cristallo +5%; oceanico cristallo +12%, deuterio +5%; desertico metallo +12%, energia +12%; vulcanico energia +25%, metallo +5%; ghiacciato deuterio +25%, energia −10%; gassoso deuterio +40%, metallo −15%, cristallo −10%. Le lune hanno un tipo che dipende dal pianeta madre: cristallina (falange +25% di portata), ferrosa (portale iperspaziale −20% di ricarica), ghiacciata (scansioni a metà costo). I salvataggi vecchi vengono completati da `migrate()` e provati in `tests/ui.py`.
+
+## Nuovi eventi (v. dicembre)
+
+Eventi di colonia legati al tipo di pianeta (Geyser di deuterio, Eruzione vulcanica, Tempesta di sabbia, Marea cristallina), Epidemia, Pioggia di meteoriti, Ionosfera instabile, Febbre dell'oro (metallo → cristallo/deuterio +25%, il contrario −25%) e quattro eventi con scelta: Disputa tra coloni, Flotta mercenaria (24 ore), Cartografo errante, Ricerca clandestina. Gli achievement nuovi si calcolano dallo stato salvato, quindi si sbloccano anche nelle partite in corso.

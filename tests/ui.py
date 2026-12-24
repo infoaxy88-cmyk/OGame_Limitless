@@ -21,7 +21,7 @@ with sync_playwright() as p:
     for k, t in [('7', 'map'), ('8', 'thr'), ('9', 'rep'), ('0', 'emp'), ('1', 'over')]:
         pg.keyboard.press(k); ok(pg.evaluate("__game.ui.tab") == t, f'Scorciatoia {k} apre {t}')
     pg.evaluate("__game.st().planets[0].b.bm=1;__game.st().stats.kills=1"); pg.wait_for_timeout(1300); pg.evaluate("__game.act('tab',{id:'ach'})")
-    ok(pg.evaluate("document.querySelectorAll('.card.ach').length") == 50 and pg.evaluate("document.querySelectorAll('.card.ach.done').length") >= 2, 'Scheda Achievement: 50 carte e sblocchi in tempo reale')
+    ok(pg.evaluate("document.querySelectorAll('.card.ach').length") == 75 and pg.evaluate("document.querySelectorAll('.card.ach.done').length") >= 2, 'Scheda Achievement: 50 carte e sblocchi in tempo reale')
     ok(pg.evaluate("document.querySelectorAll('.abar .seg').length") == 4, 'Barra di completamento con 4 gradi')
     m0 = pg.evaluate("__game.st().planets[0].res.m"); pg.click('[data-act=achall]')
     ok(pg.evaluate("__game.st().planets[0].res.m") >= m0 + 5000 and pg.evaluate("document.querySelector('[data-act=achall]')") is None, 'Riscossione dei premi dalla scheda Achievement')

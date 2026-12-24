@@ -388,7 +388,7 @@ function evBanner() {
   return `${pn ? `<div class="hint">${ico('alert', 2)}<span><b>${pn} decision${pn > 1 ? 'i' : 'e'} in attesa</b> <button class="btn sm" data-act="tab" data-id="mkt">Apri il Mercato</button></span></div>` : ''}${a.length ? evBanner2(a) : ''}`;
 }
 function evBanner2(a) {
-  return `<div class="hint">${ico('alert', 2)}<span><b>Eventi attivi</b> ${a.map(x => `<span class="chip"><b style="background:${E.EVT[x.id].bad ? 'var(--red)' : 'var(--grn)'}"></b> ${E.EVT[x.id].n} · ${cd(x.until)}</span>`).join(' ')}</span></div>`;
+  return `<div class="hint">${ico('alert', 2)}<span><b>Eventi attivi</b> ${a.map(x => `<span class="chip"><b style="background:${E.EVT[x.id].bad ? 'var(--red)' : 'var(--grn)'}"></b> ${E.EVT[x.id].n}${x.pid && E.planetById(st, x.pid) ? ' (' + esc(E.planetById(st, x.pid).name) + ')' : ''} · ${cd(x.until)}</span>`).join(' ')}</span></div>`;
 }
 function cmdPanel(pl) {
   if (pl.moon) return '';
@@ -523,7 +523,7 @@ const HELP = `<h2>COME SI GIOCA</h2>
 <p><b class="good">Campagna.</b> Elimina tutti gli avamposti di una galassia per liberarla; liberale tutte per vincere e ottenere il punteggio finale.</p>
 <p><b class="good">Difesa di sistema.</b> Ricerca costosa (1,5M metallo, 3M cristallo, 1,5M deuterio, livello unico). Quando in un sistema ogni pianeta è tuo, navi e difese che difendono lì hanno +100% ad attacco, scudi e struttura. Una posizione libera o un avamposto pirata annulla il bonus.</p>
 <p><b class="good">Pirati diversi.</b> Razziatori (equilibrati), Predoni di deuterio (più deboli ma raid frequenti che rubano soprattutto carburante) e Fortezze (molto forti, bottino doppio e taglia tripla).</p>
-<p><b class="good">Achievement.</b> 50 traguardi in quattro categorie (bronzo, argento, oro, platino). Ogni achievement dà un premio in risorse da riscuotere sulla colonia selezionata. La barra mostra il grado: Bronzo a 12 sbloccati, Argento a 25, Oro a 38, Platino a 50.</p>
+<p><b class="good">Achievement.</b> 75 traguardi in quattro categorie (bronzo, argento, oro, platino). Ogni achievement dà un premio in risorse da riscuotere sulla colonia selezionata. La barra mostra il grado: Bronzo a 12 sbloccati, Argento a 25, Oro a 38, Platino a 50.</p>
 <p><b class="good">Scorciatoie.</b> 1-9 e 0 cambiano scheda, [ e ] cambiano colonia, P pausa, ? aiuto. La scheda Minacce mostra il rischio di ogni colonia. In Impero puoi accodare edifici e unità su tutte le colonie.</p>
 <p><b class="good">Tempo.</b> Il gioco scorre anche a pagina chiusa, ma a velocità ridotta (x10, massimo 7 giorni). Salva da solo ogni pochi secondi.</p>
 <div class="row" style="margin-top:12px"><button class="btn" data-act="close">CHIUDI</button></div>`;

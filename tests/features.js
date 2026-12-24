@@ -110,19 +110,24 @@ st.tech.tpl = 0; E.advance(st, st.t + 1); const m0 = E.rates(st, h).ph.m; st.tec
 /* ---- achievement ---- */
 {
   const tiers = t => E.ACH.filter(a => a[1] === t).length;
-  ok(E.ACH.length === 50 && tiers('bronze') === 20 && tiers('silver') === 15 && tiers('gold') === 10 && tiers('platinum') === 5, '50 achievement: 20 bronzo, 15 argento, 10 oro, 5 platino');
-  ok(new Set(E.ACH.map(a => a[0])).size === 50, 'ID degli achievement univoci');
-  ok(E.ACH_RANKS.map(r => r[2]).join() === '12,25,38,50', 'Soglie dei gradi 12/25/38/50');
+  ok(E.ACH.length === 75 && tiers('bronze') === 22 && tiers('silver') === 23 && tiers('gold') === 19 && tiers('platinum') === 11, '75 achievement: 22 bronzo, 23 argento, 19 oro, 11 platino');
+  ok(new Set(E.ACH.map(a => a[0])).size === 75, 'ID degli achievement univoci');
+  ok(E.ACH_RANKS.map(r => r[2]).join() === '18,38,57,75', 'Soglie dei gradi 18/38/57/75');
   const sa = E.newGame(11); ok(E.achCheck(sa).length === 0, 'Nessun achievement a inizio partita');
   sa.planets[0].b.bm = 1; sa.stats.kills = 1; const f = E.achCheck(sa);
   ok(f.includes('a01') && f.includes('a08') && !f.includes('a24'), 'Sblocco di Si comincia e Primo sangue');
   ok(E.achCheck(sa).length === 0, 'Un achievement si sblocca una sola volta');
   sa.planets[0].b.bm = 0; ok(E.achStatus(sa).find(x => x.id === 'a01').done, 'Un achievement sbloccato resta tale');
-  const sb = E.newGame(12); sb.stats = { built: 999, kills: 99, raidsRepelled: 99, spies: 9, transports: 1, recycled: 1e6, scans: 99, jumps: 99, fortKills: 9 }; sb.spent = 1e9; sb.tech = {}; for (const k in E.TECH) sb.tech[k] = 20;
+  const sb = E.newGame(12); sb.stats = { events: 200, choices: 60, luck: 20, trades: 99, tradedV: 2e6, flawless: 1, maxKillLv: 14, tripleDay: 1, spies: 40, built: 999, kills: 99, raidsRepelled: 150, transports: 1, recycled: 1e6, scans: 99, jumps: 99, fortKills: 9 }; sb.spent = 1e9; sb.tech = {}; for (const k in E.TECH) sb.tech[k] = 20;
   for (let i = 0; i < 25; i++) sb.planets.push(Object.assign({}, sb.planets[0], { id: 100 + i, b: Object.assign({}, sb.planets[0].b), fleet: {}, def: {} }));
   const pm = Object.assign({}, sb.planets[0], { id: 200, moon: true, b: {}, fleet: {}, def: {} }); sb.planets.push(pm);
   for (const k in E.BLD) sb.planets[0].b[k] = 30; sb.planets[0].fleet = { n_dst: 1, n_bc: 10 }; sb.planets[0].def = { d_rl: 10 }; sb.t = 20 * 86400;
-  E.achCheck(sb); E.achCheck(sb); ok(Object.keys(sb.ach).length === 50, 'Con una partita al massimo si sbloccano tutti i 50 (inclusa Leggenda)');
+  const KS = ['terra', 'ocean', 'desert', 'lava', 'ice', 'gas']; let ci = 0;
+  for (const p of sb.planets) { if (p.moon) continue; p.kind = KS[ci % 6]; p.b = {}; for (const k in E.BLD) p.b[k] = 30; p.b.bs = 80; if (ci < 12) p.cmd = { t: 'eng', lv: 1 }; if (p.kind === 'ice') p.res.d = 2e5; ci++; }
+  sb.planets.filter(p => p.moon).forEach(p => { p.parent = sb.planets[3].id; });
+  for (const par of [0, 3, 4]) sb.planets.push(Object.assign({}, pm, { id: 300 + par, parent: sb.planets[par].id }));
+  sb.camp = { lib: { 1: 30 * 86400, 2: 40 * 86400, 3: 50 * 86400 }, won: 100 * 86400, cols: 20, k: {} };
+  E.achCheck(sb); E.achCheck(sb); const miss = E.ACH.filter(a => sb.ach[a[0]] == null).map(a => a[0]); ok(Object.keys(sb.ach).length === 75, 'Con una partita al massimo si sbloccano tutti i 75 (inclusa Leggenda)' + (miss.length ? ' manca: ' + miss : ''));
 }
 
 /* ---- premi achievement ---- */
@@ -256,6 +261,37 @@ st.tech.tpl = 0; E.advance(st, st.t + 1); const m0 = E.rates(st, h).ph.m; st.tec
   const mo = E.createMoon(o, o.planets[0]);
   ok(!!mo && E.moonType(o, mo) === 'cristallina', 'Luna di una partita esistente: tipo derivato dal pianeta madre');
   const r = E.rates(o, o.planets[0]); ok(r.m > 0 && isFinite(r.d), 'Produzione calcolata su pianeti già salvati');
+}
+
+/* ---- nuovi eventi temporanei ---- */
+{
+  const w = E.newGame(91), h = w.planets[0]; h.b.bm = 10; h.b.bc = 10; h.b.bd = 10; h.b.bs = 40; h.b.br = 5; h.b.by = 5; h.res = { m: 1e7, c: 1e7, d: 1e7 }; h.kind = 'terra'; E.advance(w, 10);
+  const r0 = E.rates(w, h), act = (id, extra) => { w.ev.act = [Object.assign({ id, pid: h.id, until: w.t + 1e6 }, extra || {})]; return E.rates(w, h); };
+  ok(act('geyser').d > r0.d * 1.7, 'Geyser: deuterio +80% sulla colonia');
+  const er = act('eruption'); ok(er.genE > r0.genE * 1.4 && er.m < r0.m, 'Eruzione: energia su, metallo giù');
+  const sa = act('sandstorm'); ok(sa.genE < r0.genE * 0.7 && sa.m > r0.m, 'Tempesta di sabbia: solare giù, metallo su');
+  ok(act('tide').c > r0.c * 1.3, 'Marea cristallina: cristallo +50%');
+  ok(act('dispute_m').m > r0.m * 1.15 && act('dispute_c').m < r0.m, 'Disputa: minatori +20%, civili -10% produzione');
+  w.ev.act = [{ id: 'geyser', pid: 9999, until: w.t + 1e6 }]; ok(Math.abs(E.rates(w, h).d - r0.d) < 1e-9, 'Gli eventi di colonia non toccano le altre colonie');
+  w.ev.act = []; E.advance(w, w.t + 1); const t1 = E.buildInfo(w, h, 'bm').time;
+  w.ev.act = [{ id: 'epidemic', pid: h.id, until: w.t + 1e6 }]; E.advance(w, w.t + 1); const t2 = E.buildInfo(w, h, 'bm').time; ok(t2 > t1 * 1.25, 'Epidemia: costruzioni più lente');
+  h.cmd = { t: 'sci', lv: 1 }; E.advance(w, w.t + 1); ok(E.buildInfo(w, h, 'bm').time < t2 * 0.95, 'Epidemia dimezzata con comandante scienziato'); delete h.cmd; w.ev.act = []; E.advance(w, w.t + 1);
+  const q0 = E.tradeQuote(w, 'm', 'c', 1000), q1 = E.tradeQuote(w, 'c', 'm', 1000); w.ev.act = [{ id: 'goldrush', until: w.t + 1e6 }];
+  ok(E.tradeQuote(w, 'm', 'c', 1000) > q0 * 1.2 && E.tradeQuote(w, 'c', 'm', 1000) < q1 * 0.8 && E.tradeQuote(w, 'c', 'd', 1000) === Math.floor(1000 * 1.6 / 3 * 0.8), 'Febbre dell\'oro: comprare conviene, vendere no');
+  const f0 = E.flightInfo(w, { n_cr: 5 }, h, { g: 1, s: 30, p: 3 }, 100).dur; w.ev.act = [{ id: 'ionic', until: w.t + 1e6 }]; ok(E.flightInfo(w, { n_cr: 5 }, h, { g: 1, s: 30, p: 3 }, 100).dur > f0 * 1.25, 'Ionosfera: voli più lenti');
+  w.ev.act = []; w.debris['1:30:3'] = { m: 1000, c: 1000 };
+  /* scelte nuove */
+  const mk = id => { const x = E.newGame(92), p = x.planets[0]; p.res = { m: 1e7, c: 1e7, d: 1e7 }; p.b.br = 3; p.b.by = 4; p.b.bm = 8; p.b.bc = 6; p.b.bd = 6; p.b.bs = 20; p.b.bl = 3; x.tech.twe = 3; E.advance(x, 100); const e = E.mkChoice(x, id, p); x.ev.pend.push(e); return [x, p, e]; };
+  { const [x, p, e] = mk('dispute'); ok(E.evChoose(x, e.uid, 'miners').ok && x.ev.act.some(a => a.id === 'dispute_m' && a.pid === p.id), 'Disputa: minatori'); const [y, p2, e2] = mk('dispute'); E.evChoose(y, e2.uid, 'civil'); ok(y.ev.act.some(a => a.id === 'dispute_c'), 'Disputa: civili'); }
+  { const [x, p, e] = mk('mercenary'); const n0 = (p.fleet[e.unit] || 0) + (p.def[e.unit] || 0); ok(E.evChoose(x, e.uid, 'hire').ok && (p.fleet[e.unit] || 0) + (p.def[e.unit] || 0) === n0 + e.n, 'Mercenari: navi ingaggiate');
+    E.advance(x, x.t + 25 * 3600); ok((p.fleet[e.unit] || 0) + (p.def[e.unit] || 0) === n0 && !x.ev.act.some(a => a.id === 'merc'), 'Mercenari: scadono dopo 24 ore'); }
+  { const [x, p, e] = mk('cartographer'); const o = x.outposts[e.key]; delete x.intel[e.key]; ok(E.evChoose(x, e.uid, 'pay').ok && !!x.intel[e.key] && x.intel[e.key].level === o.level, 'Cartografo: mappa dell\'avamposto'); }
+  { let got = { up: 0, bad: 0 }; for (let i = 0; i < 40; i++) { const [x, p, e] = mk('clandestine'); x.rs = i * 7919 + 1; if (!e.tech) continue; const l0 = x.tech[e.tech]; E.evChoose(x, e.uid, 'risk'); if (x.tech[e.tech] > l0) got.up++; else got.bad++; }
+    ok(got.up > 5 && got.bad > 5, 'Ricerca clandestina: esito casuale ' + JSON.stringify(got)); const [y, p, e] = mk('clandestine'); const c0 = p.res.c; E.evChoose(y, e.uid, 'safe'); ok(p.res.c > c0 - 1, 'Ricerca clandestina: dati sicuri'); }
+  /* tenuta su molte partite lunghe */
+  const kinds = new Set(); let crash = 0;
+  for (let sd = 300; sd < 312; sd++) { const x = E.newGame(sd); const p = x.planets[0]; p.res = { m: 1e8, c: 1e8, d: 1e8 }; try { E.advance(x, 400 * 86400); } catch (er) { crash++; console.log(er.stack); } for (const h2 of x.ev.hist) kinds.add(h2.id); }
+  ok(crash === 0, 'Nessun errore in 12 partite da 400 giorni'); ok(['geyser', 'meteors', 'ionic', 'goldrush', 'epidemic', 'dispute', 'mercenary', 'cartographer', 'clandestine'].filter(k => kinds.has(k)).length >= 5, 'I nuovi eventi compaiono nelle partite: ' + [...kinds].join(','));
 }
 
 console.log(fail ? `\n${fail} CONTROLLI FALLITI` : '\nTutti i controlli superati');
