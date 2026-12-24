@@ -34,6 +34,12 @@ with sync_playwright() as p:
     pg.set_viewport_size({'width': 400, 'height': 800})
     for t in ['over', 'build', 'res', 'yard', 'def', 'fleet', 'map', 'thr', 'rep', 'emp', 'col', 'mkt', 'camp', 'ach']:
         pg.evaluate(f"__game.act('tab',{{id:'{t}'}})"); ok(pg.evaluate("document.documentElement.scrollWidth") <= 400, f'Nessuno scorrimento orizzontale a 400px: {t}')
+    pg.evaluate("()=>{const st=__game.st(),h=st.planets[0];h.fleet.n_cl=20;h.fleet.n_cr=10;h.res.d=1e6;__game.act('tab',{id:'fleet'});__game.act('fpre',{type:'expedition'},null)}")
+    pg.fill('#f-s', '28'); pg.fill('#f-p', '3'); pg.wait_for_timeout(100)
+    ok('Spedizioni in corso' in pg.inner_text('#f-sum'), 'Scheda Flotte: riepilogo della spedizione')
+    pg.click('[data-act=send]'); ok(pg.evaluate("__game.st().missions.some(m=>m.type==='expedition')"), 'Spedizione lanciata dall\'interfaccia')
+    pg.evaluate("()=>{const st=__game.st();__game.E.advance(st,st.t+10*86400);__game.act('tab',{id:'rep'});__game.ui.repF='exp';__game.renderAll()}")
+    ok(pg.evaluate("document.querySelectorAll('.rep').length") >= 1, 'Rapporto di spedizione nella scheda Rapporti')
     # salvataggio di una versione precedente (senza eventi, campagna, storico, comandanti ecc.)
     old = pg.evaluate("""()=>{const st=JSON.parse(JSON.stringify(__game.st()));for(const k of ['ev','camp','hist','hnext','hint','goals','cleared','respawn','ach','achClaimed'])delete st[k];
       for(const p of st.planets){delete p.cmd;delete p.kind;}

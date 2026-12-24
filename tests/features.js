@@ -294,5 +294,25 @@ st.tech.tpl = 0; E.advance(st, st.t + 1); const m0 = E.rates(st, h).ph.m; st.tec
   ok(crash === 0, 'Nessun errore in 12 partite da 400 giorni'); ok(['geyser', 'meteors', 'ionic', 'goldrush', 'epidemic', 'dispute', 'mercenary', 'cartographer', 'clandestine'].filter(k => kinds.has(k)).length >= 5, 'I nuovi eventi compaiono nelle partite: ' + [...kinds].join(','));
 }
 
+/* ---- spedizioni di esplorazione ---- */
+{
+  const mk = seed => { const x = E.newGame(seed), h = x.planets[0]; h.res = { m: 1e8, c: 1e8, d: 1e8 }; h.fleet = { n_cl: 40, n_cr: 30, n_fl: 50 }; x.tech.tcm = 5; E.advance(x, 10); return [x, h]; };
+  { const [x, h] = mk(401);
+    ok(!E.sendFleet(x, h.id, { n_cr: 3 }, { g: 1, s: 25, p: 8 }, 'expedition', 100).ok, 'Spedizione: non verso un proprio pianeta');
+    const o = Object.values(x.outposts)[0]; ok(!E.sendFleet(x, h.id, { n_cr: 3 }, { g: o.g, s: o.s, p: o.p }, 'expedition', 100).ok, 'Spedizione: non verso un avamposto');
+    h.fleet.n_col = 1; ok(!E.sendFleet(x, h.id, { n_col: 1 }, { g: 1, s: 30, p: 1 }, 'expedition', 100).ok, 'Spedizione: niente colonizzatrici');
+    const r = E.sendFleet(x, h.id, { n_cl: 10, n_cr: 10 }, { g: 1, s: 30, p: 1 }, 'expedition', 100); ok(r.ok, 'Spedizione lanciata');
+    ok(!E.sendFleet(x, h.id, { n_cl: 1 }, { g: 1, s: 31, p: 1 }, 'expedition', 100).ok, 'Una sola spedizione contemporanea senza Astrofisica');
+    x.tech.tas = 3; ok(E.sendFleet(x, h.id, { n_cl: 1 }, { g: 1, s: 31, p: 1 }, 'expedition', 100).ok, 'L\'Astrofisica aumenta le spedizioni'); }
+  const seen = {}; let gone = 0, back = 0, pend = 0;
+  for (let sd = 0; sd < 120; sd++) { const [x, h] = mk(500 + sd), n0 = h.fleet.n_cl; x.tech.tas = 3; E.sendFleet(x, h.id, { n_cl: 10, n_cr: 10, n_fl: 10 }, { g: 1, s: 28 + (sd % 5), p: 2 }, 'expedition', 100);
+    const rep0 = x.reports.length; E.advance(x, x.t + 20 * 86400); const rp = x.reports.find(r => r.kind === 'exp'); if (!rp) continue; seen[rp.lines[rp.lines.length - 1].slice(0, 18)] = 1;
+    if (x.missions.some(m => m.type === 'expedition')) pend++; if (h.fleet.n_cl + h.fleet.n_cr + (h.fleet.n_fl || 0) <= 90) gone++; else back++; }
+  ok(pend === 0, 'Tutte le spedizioni si concludono'); ok(Object.keys(seen).length >= 6, 'Esiti diversi nelle spedizioni: ' + Object.keys(seen).length); ok(back > 80 && gone > 0, `Quasi tutte le flotte rientrano (${back}), alcune si perdono (${gone})`);
+  const [y, hy] = mk(402); y.tech.tas = 5; for (let i = 0; i < 4; i++) { E.sendFleet(y, hy.id, { n_cl: 2 }, { g: 1, s: 29, p: 1 }, 'expedition', 100); E.advance(y, y.t + 3 * 86400); }
+  ok(y.expd['1:29'].length >= 1 && y.reports.filter(r => r.kind === 'exp').length >= 1, 'Registro del sistema esplorato e rapporti di spedizione');
+  const old = JSON.parse(JSON.stringify(E.newGame(403))); delete old.expd; old.planets[0].fleet = { n_cl: 5 }; old.planets[0].res.d = 1e5; E.advance(old, 10); ok(E.sendFleet(old, 1, { n_cl: 2 }, { g: 1, s: 30, p: 1 }, 'expedition', 100).ok && (E.advance(old, old.t + 5 * 86400), true), 'Partita senza registro spedizioni: funziona');
+}
+
 console.log(fail ? `\n${fail} CONTROLLI FALLITI` : '\nTutti i controlli superati');
 process.exit(fail ? 1 : 0);

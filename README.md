@@ -126,3 +126,7 @@ Ogni tipo di pianeta ha effetti propri (derivati dal campo `kind`, quindi attivi
 ## Nuovi eventi (v. dicembre)
 
 Eventi di colonia legati al tipo di pianeta (Geyser di deuterio, Eruzione vulcanica, Tempesta di sabbia, Marea cristallina), Epidemia, Pioggia di meteoriti, Ionosfera instabile, Febbre dell'oro (metallo → cristallo/deuterio +25%, il contrario −25%) e quattro eventi con scelta: Disputa tra coloni, Flotta mercenaria (24 ore), Cartografo errante, Ricerca clandestina. Gli achievement nuovi si calcolano dallo stato salvato, quindi si sbloccano anche nelle partite in corso.
+
+## Spedizioni di esplorazione
+
+Missione "Spedizione" verso un punto di spazio libero: esito casuale (giacimenti, navi abbandonate, dati scientifici, mercanti, mappe di avamposti, deposito di carburante; ma anche ritardi, imboscate pirata con battaglia e, al 2%, un buco nero). Sistemi esplorati di recente rendono meno (-20% a visita nelle 48 ore, minimo 40%); l'Astrofisica aumenta ritrovamenti e spedizioni contemporanee (1 ogni 3 livelli). Funziona anche con i salvataggi esistenti: il registro `st.expd` viene creato alla prima spedizione.

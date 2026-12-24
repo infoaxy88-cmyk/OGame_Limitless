@@ -4,7 +4,7 @@ const E = Engine, S = Sprites, RES = E.RES, SAVE = 'frontiera-stellare-v1';
 const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const KIND = { terra: 'Terrestre', ocean: 'Oceanico', desert: 'Desertico', lava: 'Vulcanico', ice: 'Ghiacciato', gas: 'Gassoso', moon: 'Luna' };
-const TYPES = { attack: 'Attacco', spy: 'Spionaggio', colonize: 'Colonizzazione', transport: 'Trasporto', deploy: 'Schieramento', recycle: 'Riciclaggio' };
+const TYPES = { attack: 'Attacco', spy: 'Spionaggio', colonize: 'Colonizzazione', transport: 'Trasporto', deploy: 'Schieramento', recycle: 'Riciclaggio', expedition: 'Spedizione' };
 const TABS = [['over', 'Panoramica'], ['build', 'Edifici'], ['res', 'Ricerca'], ['yard', 'Cantiere'], ['def', 'Difese'], ['fleet', 'Flotte'], ['map', 'Mappa'], ['thr', 'Minacce'], ['rep', 'Rapporti'], ['emp', 'Impero'], ['col', 'Colonie'], ['ach', 'Achievement'], ['mkt', 'Mercato'], ['camp', 'Campagna']];
 const WAR = ['n_fl', 'n_fp', 'n_cr', 'n_bs', 'n_bc', 'n_bm', 'n_ds', 'n_dst'];
 
@@ -241,6 +241,7 @@ function prefill(type) {
   if (type === 'spy') F.ships.n_sp = Math.min(av('n_sp'), 3);
   else if (type === 'attack') for (const id of WAR) F.ships[id] = av(id);
   else if (type === 'recycle') F.ships.n_rc = av('n_rc');
+  else if (type === 'expedition') { for (const id of WAR) F.ships[id] = Math.ceil(av(id) / 2); for (const id of ['n_cl', 'n_cp']) F.ships[id] = Math.ceil(av(id) / 2); }
   else if (type === 'colonize') F.ships.n_col = Math.min(1, av('n_col'));
   else if (type === 'transport' || type === 'deploy') for (const id of ['n_cl', 'n_cp']) F.ships[id] = av(id);
   for (const id in F.ships) if (!(F.ships[id] > 0)) delete F.ships[id];
@@ -265,6 +266,7 @@ function updFleetSummary() {
   const cap = fi.cap, load = F.cargo.m + F.cargo.c + F.cargo.d, fuelBad = fi.fuel > pl.res.d;
   let sim = '';
   if (F.type === 'attack' && ts === 'pirate' && fi.count) { const r = simulate(fl, st.outposts[E.key(to.g, to.s, to.p)]); sim = r ? `<div>Simulazione (spionaggio di ${dur(r.age)} fa): vittoria <b class="${r.wins >= r.N * .8 ? 'good' : r.wins > 0 ? 'warn' : 'bad'}">${r.wins}/${r.N}</b> · perdite medie ${fmt(r.loss)} risorse</div>` : '<div class="warn">Nessun dato completo: spia prima l\'avamposto per simulare lo scontro.</div>'; }
+  if (F.type === 'expedition') { const n = (st.expd && st.expd[to.g + ':' + to.s] || []).filter(t => t > st.t - 172800).length, act = st.missions.filter(x => x.side === 'p' && x.type === 'expedition').length; sim = ts === 'own' || ts === 'pirate' ? '<div class="warn">Scegli un punto di spazio libero (non un tuo pianeta né un avamposto).</div>' : `<div>Spedizioni in corso ${act}/${E.expSlots(st)} · carica navi da carico per i ritrovamenti e navi da guerra come scorta.${n ? ` <span class="warn">Sistema esplorato ${n} volte negli ultimi 2 giorni: ritrovamenti ridotti.</span>` : ''}</div>`; }
   if (F.type === 'recycle') sim = deb ? `<div>Capacità di raccolta ${fmt((fl.n_rc || 0) * E.UNITS.n_rc.cg)} (servono Riciclatrici)</div>` : '<div class="warn">Nessun campo di detriti qui.</div>';
   el.innerHTML = `<div>Destinazione: ${tdesc}</div>${fi.count ? `<div>Distanza ${fmt(fi.dist)} · durata ${dur(fi.dur)} (solo andata) · slot ${E.usedSlots(st)}/${E.maxSlots(st)}</div><div>Carburante <b class="${fuelBad ? 'bad' : ''}">${fmt(fi.fuel)}</b> deuterio (hai ${fmt(pl.res.d)}) · carico ${fmt(load)}/${fmt(cap)}</div>${sim}` : '<div class="dim">Seleziona almeno una nave.</div>'}`;
 }
@@ -284,7 +286,7 @@ function fleetTab() {
   const hostile = st.missions.filter(m => m.side === 'e' && m.phase === 'out');
   return `<div class="cols"><div class="panel"><h2>NUOVA MISSIONE · da ${esc(pl.name)}</h2>
   ${ids.length ? `<div class="tw"><table><tr><th></th><th>NAVE</th><th>DISP.</th><th>INVIA</th><th></th></tr>${ids.map(id => `<tr><td>${ico(id, 2)}</td><td>${E.UNITS[id].n}</td><td>${fmt(pl.fleet[id])}</td><td><input type="number" min="0" max="${pl.fleet[id]}" id="fs-${id}" data-in="fship" data-id="${id}" value="${F.ships[id] || 0}" aria-label="${E.UNITS[id].n}"></td><td><button class="btn sm ghost" data-act="fmax" data-id="${id}">MAX</button></td></tr>`).join('')}</table></div>
-  <div class="row" style="margin:8px 0"><button class="btn sm ghost" data-act="fpre" data-type="attack">Navi da guerra</button><button class="btn sm ghost" data-act="fpre" data-type="transport">Cargo</button><button class="btn sm ghost" data-act="fpre" data-type="recycle">Riciclatrici</button><button class="btn sm ghost" data-act="fpre" data-type="none">Nessuna</button></div>` : '<p class="dim">Nessuna nave qui. Costruiscile nel Cantiere.</p>'}
+  <div class="row" style="margin:8px 0"><button class="btn sm ghost" data-act="fpre" data-type="attack">Navi da guerra</button><button class="btn sm ghost" data-act="fpre" data-type="transport">Cargo</button><button class="btn sm ghost" data-act="fpre" data-type="recycle">Riciclatrici</button><button class="btn sm ghost" data-act="fpre" data-type="expedition">Spedizione</button><button class="btn sm ghost" data-act="fpre" data-type="none">Nessuna</button></div>` : '<p class="dim">Nessuna nave qui. Costruiscile nel Cantiere.</p>'}
   <div class="fgrid"><label for="f-pick">Scorciatoia</label><select id="f-pick" data-in="fpick">${pick}</select>
   <label for="f-m">Su</label><select id="f-m" data-in="fm"><option value="" ${F.m ? '' : 'selected'}>Pianeta</option><option value="1" ${F.m ? 'selected' : ''}>Luna</option></select>
   <label>Coordinate</label><span class="row"><input type="number" id="f-g" min="1" max="${E.NG}" data-in="ft" data-k="g" value="${F.g}" style="width:70px" aria-label="Galassia"><input type="number" id="f-s" min="1" max="${E.NS}" data-in="ft" data-k="s" value="${F.s}" style="width:80px" aria-label="Sistema"><input type="number" id="f-p" min="1" max="${E.NP}" data-in="ft" data-k="p" value="${F.p}" style="width:80px" aria-label="Posizione"></span>
@@ -366,12 +368,12 @@ function battleTable(d) {
   return `<div class="tw"><table><tr><th>UNITÀ</th><th>${d.who[0]}</th><th>${d.who[1]}</th></tr>${ids.map(id => `<tr><td>${ico(id, 2)} ${E.nameOf(id)}</td><td>${d.a0[id] || 0} → ${d.aL[id] || 0}</td><td>${d.d0[id] || 0} → ${d.dL[id] || 0}</td></tr>`).join('')}</table></div>`;
 }
 function repTab() {
-  const flt = [['all', 'Tutti'], ['raid', 'Raid'], ['spy', 'Spionaggio'], ['combat', 'Battaglie']];
+  const flt = [['all', 'Tutti'], ['raid', 'Raid'], ['spy', 'Spionaggio'], ['combat', 'Battaglie'], ['exp', 'Spedizioni']];
   const bar = `<div class="row" style="margin-bottom:8px">${flt.map(([k, n]) => `<button class="btn sm ${ui.repF === k ? 'on' : 'ghost'}" data-act="repf" data-f="${k}">${n}</button>`).join('')}<span style="margin-left:auto"></span><button class="btn sm ghost" data-act="repall">Apri/chiudi tutti</button><button class="btn sm red" data-act="repclear">Cancella tutti</button></div>`;
   const list = st.reports.filter(r => ui.repF === 'all' || r.kind === ui.repF);
   if (st.reports.length && !list.length) return bar + '<div class="panel"><p class="dim">Nessun rapporto di questo tipo.</p></div>';
   if (!st.reports.length) return '<div class="panel"><h2>RAPPORTI</h2><p class="dim">Nessun rapporto: spionaggi, battaglie e raid compariranno qui.</p></div>';
-  return bar + list.map(r => { const o = ui.open[r.id]; return `<div class="rep ${r.ok === 'good' ? 'good' : r.ok === 'bad' ? 'bad' : ''}"><button data-act="rep" data-id="${r.id}">${ico(r.kind === 'spy' ? 'tsp' : r.kind === 'raid' ? 'p_ship' : r.kind === 'info' ? 'star' : 'twe', 2)}<span style="flex:1"><b style="font-weight:700">${esc(r.title)}</b> <span class="dim">· ${clock(r.t)}</span></span><span style="font-weight:700">${o ? '–' : '+'}</span></button>${o ? `<div class="bd">${r.lines.map(l => `<p>${esc(l)}</p>`).join('')}${r.det ? battleTable(r.det) : ''}${r.intel ? `<p>${r.intel.fleet ? 'Flotta: ' + shipList(r.intel.fleet) : ''}</p><p>${r.intel.def ? 'Difese: ' + shipList(r.intel.def) : ''}</p>` : ''}</div>` : ''}</div>`; }).join('');
+  return bar + list.map(r => { const o = ui.open[r.id]; return `<div class="rep ${r.ok === 'good' ? 'good' : r.ok === 'bad' ? 'bad' : ''}"><button data-act="rep" data-id="${r.id}">${ico(r.kind === 'exp' ? 'tas' : r.kind === 'spy' ? 'tsp' : r.kind === 'raid' ? 'p_ship' : r.kind === 'info' ? 'star' : 'twe', 2)}<span style="flex:1"><b style="font-weight:700">${esc(r.title)}</b> <span class="dim">· ${clock(r.t)}</span></span><span style="font-weight:700">${o ? '–' : '+'}</span></button>${o ? `<div class="bd">${r.lines.map(l => `<p>${esc(l)}</p>`).join('')}${r.det ? battleTable(r.det) : ''}${r.intel ? `<p>${r.intel.fleet ? 'Flotta: ' + shipList(r.intel.fleet) : ''}</p><p>${r.intel.def ? 'Difese: ' + shipList(r.intel.def) : ''}</p>` : ''}</div>` : ''}</div>`; }).join('');
 }
 
 /* ---------- impero ---------- */
@@ -523,6 +525,7 @@ const HELP = `<h2>COME SI GIOCA</h2>
 <p><b class="good">Campagna.</b> Elimina tutti gli avamposti di una galassia per liberarla; liberale tutte per vincere e ottenere il punteggio finale.</p>
 <p><b class="good">Difesa di sistema.</b> Ricerca costosa (1,5M metallo, 3M cristallo, 1,5M deuterio, livello unico). Quando in un sistema ogni pianeta è tuo, navi e difese che difendono lì hanno +100% ad attacco, scudi e struttura. Una posizione libera o un avamposto pirata annulla il bonus.</p>
 <p><b class="good">Pirati diversi.</b> Razziatori (equilibrati), Predoni di deuterio (più deboli ma raid frequenti che rubano soprattutto carburante) e Fortezze (molto forti, bottino doppio e taglia tripla).</p>
+<p><b class="good">Spedizioni.</b> Nella scheda Flotte scegli la missione Spedizione e un punto di spazio libero: la flotta esplora e torna con un esito casuale (giacimenti, navi abbandonate, dati scientifici, mercanti, mappe di avamposti, ma anche tempeste, imboscate pirata e, raramente, un buco nero). Porta navi da carico per i ritrovamenti e navi da guerra come scorta. Esplorare lo stesso sistema più volte in 48 ore rende meno. L'Astrofisica aumenta le spedizioni contemporanee e i ritrovamenti.</p>
 <p><b class="good">Achievement.</b> 75 traguardi in quattro categorie (bronzo, argento, oro, platino). Ogni achievement dà un premio in risorse da riscuotere sulla colonia selezionata. La barra mostra il grado: Bronzo a 12 sbloccati, Argento a 25, Oro a 38, Platino a 50.</p>
 <p><b class="good">Scorciatoie.</b> 1-9 e 0 cambiano scheda, [ e ] cambiano colonia, P pausa, ? aiuto. La scheda Minacce mostra il rischio di ogni colonia. In Impero puoi accodare edifici e unità su tutte le colonie.</p>
 <p><b class="good">Tempo.</b> Il gioco scorre anche a pagina chiusa, ma a velocità ridotta (x10, massimo 7 giorni). Salva da solo ogni pochi secondi.</p>
@@ -554,7 +557,7 @@ function act(a, d, el) {
     case 'max': ui.qty[d.id] = Math.max(1, E.maxAffordable(st, pl, d.id)); return renderAll();
     case 'cunit': E.cancelUnit(st, pl.id, +d.i); return renderAll();
     case 'fmax': F.ships[d.id] = pl.fleet[d.id] || 0; { const i = $('#fs-' + d.id); if (i) i.value = F.ships[d.id]; } return updFleetSummary();
-    case 'fpre': prefill(d.type === 'none' ? 'x' : d.type); return renderMain();
+    case 'fpre': if (d.type === 'expedition') F.type = 'expedition'; prefill(d.type === 'none' ? 'x' : d.type); return renderMain();
     case 'fcargomax': { let cap = E.flightInfo(st, selFleet(), pl, { g: F.g, s: F.s, p: F.p }, F.spd).cap; for (const k of ['d', 'c', 'm']) { const v = Math.max(0, Math.min(Math.floor(pl.res[k] - (k === 'd' ? 5000 : 0)), cap)); F.cargo[k] = v; cap -= v; } return renderMain(); }
     case 'send': r = E.sendFleet(st, pl.id, selFleet(), { g: F.g, s: F.s, p: F.p, m: F.m }, F.type, F.spd, F.cargo); if (!r.ok) return toast(r.err, 1); toast('Flotta lanciata!'); F.ships = {}; F.cargo = { m: 0, c: 0, d: 0 }; return renderAll();
     case 'recall': E.recall(st, +d.id); return renderAll();
@@ -626,7 +629,7 @@ document.addEventListener('change', e => {
   else if (k === 'trgive' || k === 'trget') { ui.tr[k === 'trgive' ? 'give' : 'get'] = t.value; if (ui.tr.give === ui.tr.get) { const o = ['m', 'c', 'd'].find(x => x !== t.value); ui.tr[k === 'trgive' ? 'get' : 'give'] = o; } renderMain(); }
   else if (k === 'rename') renderAll();
   if (t.tagName === 'SELECT') t.blur();
-  if (k === 'ft') { const ts = E.tileState(st, F.g, F.s, F.p); const want = F.type === 'recycle' && st.debris[E.key(F.g, F.s, F.p)] ? 'recycle' : ts === 'pirate' ? (F.type === 'spy' ? 'spy' : 'attack') : ts === 'free' ? 'colonize' : ts === 'own' ? (F.type === 'deploy' ? 'deploy' : 'transport') : F.type; if (want !== F.type) { F.type = want; renderMain(); } }
+  if (k === 'ft') { const ts = E.tileState(st, F.g, F.s, F.p); const want = F.type === 'expedition' ? 'expedition' : F.type === 'recycle' && st.debris[E.key(F.g, F.s, F.p)] ? 'recycle' : ts === 'pirate' ? (F.type === 'spy' ? 'spy' : 'attack') : ts === 'free' ? 'colonize' : ts === 'own' ? (F.type === 'deploy' ? 'deploy' : 'transport') : F.type; if (want !== F.type) { F.type = want; renderMain(); } }
 });
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
 document.addEventListener('keydown', e => {
