@@ -34,7 +34,7 @@ const TECH = {
   tim: { n: 'Propulsore a impulso', b: [2000, 4000, 600], f: 2, d: '+20% velocità alle navi a impulso.', req: { bl: 2, ten: 1, tco: 2 } },
   tsp: { n: 'Tecnologia di spionaggio', b: [200, 1000, 200], f: 2, d: 'Le sonde ottengono rapporti più dettagliati.', req: { bl: 3 } },
   tcm: { n: 'Tecnologia dei computer', b: [0, 400, 600], f: 2, d: '+1 slot flotta per livello.', req: { bl: 1 } },
-  tas: { n: 'Astrofisica', b: [4000, 8000, 4000], f: 1.75, d: 'Riduce il malus di gestione dell\'impero (-7% per livello).', req: { bl: 3, tsp: 4, tim: 3 } },
+  tas: { n: 'Astrofisica', b: [4000, 8000, 4000], f: 1.75, d: 'Riduce del 5% per livello il malus di gestione dell\'impero: al livello 20 lo azzera.', req: { bl: 3, tsp: 4, tim: 3 } },
   tio: { n: 'Tecnologia ionica', b: [1000, 300, 100], f: 2, d: 'Sblocca cannone ionico e bombardiere.', req: { bl: 4, ten: 4, tla: 5 } },
   thy: { n: 'Tecnologia iperspaziale', b: [0, 4000, 2000], f: 2, d: 'Sblocca le lune, il portale iperspaziale e le navi più avanzate.', req: { bl: 7, ten: 5, tsh: 5 } },
   tpl: { n: 'Tecnologia al plasma', b: [2000, 4000, 1000], f: 2, d: 'Sblocca il lanciaplasma. Per livello: +1% metallo, +0,66% cristallo, +0,33% deuterio.', req: { bl: 5, ten: 8, tla: 10, tio: 5 } },
@@ -199,10 +199,13 @@ function newGame(seed) {
 }
 
 /* ------------------------------ economia ------------------------------ */
-function empireFactor(st) {
-  const over = Math.max(0, colonyCount(st) - 4);
-  return 1 / (1 + 0.03 * Math.pow(0.93, st.tech.tas || 0) * over);
+/* malus di gestione: il malus grezzo cresce con le colonie oltre la quarta; l'Astrofisica ne toglie il 5% per livello (azzerato al livello 20) */
+const ASTRO_CUT = 0.05;
+function empireMalus(st) {
+  const over = Math.max(0, colonyCount(st) - 4), raw = 1 - 1 / (1 + 0.03 * over), cut = Math.min(1, ASTRO_CUT * (st.tech.tas || 0));
+  return { over, raw, cut, net: raw * (1 - cut) };
 }
+function empireFactor(st) { return 1 - empireMalus(st).net; }
 function labLevel(st) { let m = 0; for (const p of st.planets) m = Math.max(m, p.b.bl || 0); return m; }
 function labPower(st) { const l = st.planets.filter(p => !p.moon).map(p => (p.b.bl || 0) * (cmdIs(p, 'sci') ? 1 + 0.25 * p.cmd.lv : 1)).sort((a, b) => b - a); return sum(l.slice(0, 1 + (st.tech.tri || 0))); }
 function capOf(pl, k) { const l = pl.b[k === 'm' ? 'sm' : k === 'c' ? 'sc' : 'sd'] || 0; return 5000 * Math.floor(2.5 * Math.exp(20 * l / 33)) * (cmdIs(pl, 'qm') ? 1 + 0.5 * pl.cmd.lv : 1); }
@@ -1277,7 +1280,7 @@ function empireTotals(st) {
 
 const api = {
   H, NG, NS, NP, RES, RN, BLD, TECH, SHIP, DEF, UNITS, SHIP_IDS, DEF_IDS, nameOf, newGame, advance, worldAt, tileState, dist, key,
-  planetById, planetAt, moonOf, expSlots, EXP_OUT, EXP_AMBUSH, createMoon, PHALANX_COST, jgCooldown, phalanxRange, KINDFX, kindFx, MOONFX, moonType, phalanxCost, colonyCount, fieldsOf, usedFields, TUNE, CMD, CMD_MAX, cmdSlots, cmdCount, cmdCost, cmdHire, cmdPromote, cmdDismiss, EVT, CHOICE_DEF, mkChoice, choiceView, evChoose, evActive, runEvent, PRICE, tradeFee, tradeQuote, trade, campInfo, campCheck, finalScore, sampleHist, RESPAWN_P, satEnergy, labPower, SAT, SAT_IDS, YARD_IDS, MOON, MOON_B, MOON_ONLY, DRIVE_BONUS, PHALANX_COST, buildAllowed, moonInfo, buildMoon, phalanxScan, phalanxRange, jumpFleet, jgCooldown, rates, energyInfo, solarNeeded, energyUse, energyGen, fusionDeut, capOf, empireFactor, labLevel, buildInfo, enqueueBuild, cancelBuild, systemInfo, defenseMul, ACH, ACH_RANKS, ACH_REWARD, achReward, achClaim, achStatus, achCheck, massBuild, massBuildTo, massUnit, OTYPE, baseOf, researchInfo, enqueueResearch, cancelResearch,
+  planetById, planetAt, moonOf, expSlots, empireMalus, EXP_OUT, EXP_AMBUSH, createMoon, PHALANX_COST, jgCooldown, phalanxRange, KINDFX, kindFx, MOONFX, moonType, phalanxCost, colonyCount, fieldsOf, usedFields, TUNE, CMD, CMD_MAX, cmdSlots, cmdCount, cmdCost, cmdHire, cmdPromote, cmdDismiss, EVT, CHOICE_DEF, mkChoice, choiceView, evChoose, evActive, runEvent, PRICE, tradeFee, tradeQuote, trade, campInfo, campCheck, finalScore, sampleHist, RESPAWN_P, satEnergy, labPower, SAT, SAT_IDS, YARD_IDS, MOON, MOON_B, MOON_ONLY, DRIVE_BONUS, PHALANX_COST, buildAllowed, moonInfo, buildMoon, phalanxScan, phalanxRange, jumpFleet, jgCooldown, rates, energyInfo, solarNeeded, energyUse, energyGen, fusionDeut, capOf, empireFactor, labLevel, buildInfo, enqueueBuild, cancelBuild, systemInfo, defenseMul, ACH, ACH_RANKS, ACH_REWARD, achReward, achClaim, achStatus, achCheck, massBuild, massBuildTo, massUnit, OTYPE, baseOf, researchInfo, enqueueResearch, cancelResearch,
   unitInfo, unitCost, maxAffordable, enqueueUnit, cancelUnit, flightInfo, sendFleet, recall, maxSlots, usedSlots, shipSpeed, capacity,
   pirateBase, pirateCap, reachOf, threats, empireTotals, score, reqList, battle, canPay, valueOf,
 };
