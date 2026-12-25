@@ -192,10 +192,10 @@ function energyBlock(pl, id) {
   const e = E.energyInfo(st, pl, id); if (!e.kind && !e.prod) return '';
   const r = pl._r || E.rates(st, pl); let h = '';
   if (e.prod) h += `<div><span class="k">Produzione</span> <i class="dot ${e.prod.res}"></i> ${fmt(e.prod.cur)}/h → <b>${fmt(e.prod.next)}/h</b>${r.f < 1 ? ` <span class="warn">(con energia al ${Math.round(r.f * 100)}%)</span>` : ''}</div>`;
-  if (e.kind === 'use') h += `<div><span class="k">Consumo di energia</span> ${fmt(e.cur)} → <b class="warn">${fmt(e.next)}</b> <span class="dim">(+${fmt(e.delta)})</span></div>`;
+  if (e.kind === 'use') h += `<div><span class="k">Consumo di energia</span> ${fmt(e.cur)} → <b class="warn">${fmt(e.next)}</b> <span class="warn">(−${fmt(e.delta)})</span></div>`;
   if (e.kind === 'gen') h += `<div><span class="k">Energia prodotta</span> ${fmt(e.cur)} → <b class="good">${fmt(e.next)}</b> <span class="dim">(+${fmt(e.delta)})</span></div>`;
   if (e.dNext != null) h += `<div><span class="k">Deuterio bruciato</span> ${fmt(e.dCur)}/h → ${fmt(e.dNext)}/h</div>`;
-  if (e.kind) h += `<div><span class="k">Bilancio del pianeta</span> ${sg(e.bal)} → <b class="${e.balAfter < 0 ? 'bad' : 'good'}">${sg(e.balAfter)}</b>${e.balAfter < 0 && e.kind === 'use' ? ' <span class="bad">deficit</span>' : ''}</div>`;
+  if (e.kind) h += `<div><span class="k">Bilancio del pianeta</span> ${sg(e.bal)} → <b class="${e.balAfter < 0 ? 'bad' : 'good'}">${sg(e.balAfter)}</b>${Math.abs(e.balAfter - e.bal) >= 0.5 ? ` <span class="${e.balAfter < e.bal ? 'warn' : 'good'}">(${e.balAfter < e.bal ? '−' : '+'}${fmt(Math.abs(e.balAfter - e.bal))})</span>` : ''}${e.balAfter < 0 && e.kind === 'use' ? ' <span class="bad">deficit</span>' : ''}</div>`;
   return `<div class="en">${h}</div>`;
 }
 function buildCard(pl, id) {
