@@ -330,5 +330,20 @@ st.tech.tpl = 0; E.advance(st, st.t + 1); const m0 = E.rates(st, h).ph.m; st.tec
   ok(Math.abs(E.empireFactor(x) - 1) < 1e-9, 'Efficienza 100% con malus azzerato'); mk(20, 0); ok(Math.abs(E.empireFactor(x) - 0.52) < 1e-9, '20 colonie senza Astrofisica: efficienza 52%');
   mk(100, 0); ok(Math.abs(E.empireFactor(x) - 0.1) < 1e-9, 'Efficienza minima 10%');
 }
+/* ---- fuoco rapido ---- */
+{
+  const T0 = { w: 0, s: 0, a: 0 }, mkRn = seed => { let k = seed; return () => { k = (k * 1103515245 + 12345) & 0x7fffffff; return k / 0x7fffffff; }; };
+  const avg = (A, D, id, n = 150) => { let tot = 0; for (let i = 0; i < n; i++) { const r = E.battle({ units: Object.assign({}, A), tech: T0 }, { units: Object.assign({}, D), tech: T0 }, mkRn(11 + i)); tot += (D[id] || 0) - (r.dL[id] || 0); } return tot / n; };
+  ok(E.UNITS.n_cr.rf.n_fl === 6 && E.UNITS.n_cr.rf.d_rl === 10 && E.UNITS.n_bm.rf.d_rl === 20 && E.UNITS.n_bc.rf.n_bs === 7 && E.UNITS.n_dst.rf.n_sp === 1250, 'Fuoco rapido: tabella dei valori');
+  ok(!E.UNITS.n_fl.rf.n_cr && !E.UNITS.n_cr.rf.d_pl && !E.UNITS.n_bm.rf.d_pl, 'Fuoco rapido: nessun valore dove non previsto');
+  const saved = E.UNITS.n_cr.rf, withRf = avg({ n_cr: 10 }, { n_fl: 60 }, 'n_fl'); E.UNITS.n_cr.rf = null; const without = avg({ n_cr: 10 }, { n_fl: 60 }, 'n_fl'); E.UNITS.n_cr.rf = saved;
+  ok(withRf > without + 5, `Incrociatori contro caccia leggeri: con fuoco rapido ${withRf.toFixed(1)}, senza ${without.toFixed(1)}`);
+  const sb = E.UNITS.n_bm.rf; const b1 = avg({ n_bm: 5 }, { d_rl: 100 }, 'd_rl'); E.UNITS.n_bm.rf = null; const b2 = avg({ n_bm: 5 }, { d_rl: 100 }, 'd_rl'); E.UNITS.n_bm.rf = sb;
+  ok(b1 > b2 * 1.5, `Bombardieri contro lanciamissili: ${b1.toFixed(1)} contro ${b2.toFixed(1)} senza fuoco rapido`);
+  /* un valore N dà in media N colpi: attaccante con una sola unità, bersagli abbondanti e fragili */
+  const sr = E.UNITS.n_cr.rf; E.UNITS.n_cr.rf = { n_fl: 4 }; const four = avg({ n_cr: 1 }, { n_fl: 400 }, 'n_fl'); E.UNITS.n_cr.rf = { n_fl: 10 }; const ten = avg({ n_cr: 1 }, { n_fl: 400 }, 'n_fl'); E.UNITS.n_cr.rf = sr;
+  ok(ten > four * 1.5, `Fuoco rapido ×10 colpisce più di ×4 (${ten.toFixed(1)} contro ${four.toFixed(1)} caccia distrutti in media)`);
+}
+
 console.log(fail ? `\n${fail} CONTROLLI FALLITI` : '\nTutti i controlli superati');
 process.exit(fail ? 1 : 0);
