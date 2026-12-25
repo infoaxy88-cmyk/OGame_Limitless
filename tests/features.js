@@ -322,5 +322,13 @@ st.tech.tpl = 0; E.advance(st, st.t + 1); const m0 = E.rates(st, h).ph.m; st.tec
   const old = JSON.parse(JSON.stringify(E.newGame(403))); delete old.expd; old.planets[0].fleet = { n_cl: 5 }; old.planets[0].res.d = 1e5; E.advance(old, 10); ok(E.sendFleet(old, 1, { n_cl: 2 }, { g: 1, s: 30, p: 1 }, 'expedition', 100).ok && (E.advance(old, old.t + 5 * 86400), true), 'Partita senza registro spedizioni: funziona');
 }
 
+/* ---- malus di gestione: 3 punti per colonia oltre la quarta, -4 punti per livello di Astrofisica ---- */
+{
+  const x = E.newGame(95), mk = (c, t) => { x.tech.tas = t; x.planets = []; for (let i = 0; i < c; i++) x.planets.push({ id: i + 1, moon: false, b: {}, kind: 'terra' }); return E.empireMalus(x); };
+  ok(mk(4, 0).net === 0 && mk(5, 0).net === 3 && mk(7, 0).net === 9, 'Malus: 3 punti per colonia oltre la quarta');
+  ok(mk(5, 1).net === 0 && mk(7, 1).net === 5 && mk(7, 2).net === 1 && mk(7, 3).net === 0, 'Astrofisica: -4 punti per livello, mai sotto zero');
+  ok(Math.abs(E.empireFactor(x) - 1) < 1e-9, 'Efficienza 100% con malus azzerato'); mk(20, 0); ok(Math.abs(E.empireFactor(x) - 0.52) < 1e-9, '20 colonie senza Astrofisica: efficienza 52%');
+  mk(100, 0); ok(Math.abs(E.empireFactor(x) - 0.1) < 1e-9, 'Efficienza minima 10%');
+}
 console.log(fail ? `\n${fail} CONTROLLI FALLITI` : '\nTutti i controlli superati');
 process.exit(fail ? 1 : 0);

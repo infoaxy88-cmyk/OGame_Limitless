@@ -34,7 +34,7 @@ const TECH = {
   tim: { n: 'Propulsore a impulso', b: [2000, 4000, 600], f: 2, d: '+20% velocità alle navi a impulso.', req: { bl: 2, ten: 1, tco: 2 } },
   tsp: { n: 'Tecnologia di spionaggio', b: [200, 1000, 200], f: 2, d: 'Le sonde ottengono rapporti più dettagliati.', req: { bl: 3 } },
   tcm: { n: 'Tecnologia dei computer', b: [0, 400, 600], f: 2, d: '+1 slot flotta per livello.', req: { bl: 1 } },
-  tas: { n: 'Astrofisica', b: [4000, 8000, 4000], f: 1.75, d: 'Riduce del 5% per livello il malus di gestione dell\'impero: al livello 20 lo azzera.', req: { bl: 3, tsp: 4, tim: 3 } },
+  tas: { n: 'Astrofisica', b: [4000, 8000, 4000], f: 1.75, d: 'Sottrae 4 punti per livello al malus di gestione dell\'impero (3 punti per ogni colonia oltre la quarta).', req: { bl: 3, tsp: 4, tim: 3 } },
   tio: { n: 'Tecnologia ionica', b: [1000, 300, 100], f: 2, d: 'Sblocca cannone ionico e bombardiere.', req: { bl: 4, ten: 4, tla: 5 } },
   thy: { n: 'Tecnologia iperspaziale', b: [0, 4000, 2000], f: 2, d: 'Sblocca le lune, il portale iperspaziale e le navi più avanzate.', req: { bl: 7, ten: 5, tsh: 5 } },
   tpl: { n: 'Tecnologia al plasma', b: [2000, 4000, 1000], f: 2, d: 'Sblocca il lanciaplasma. Per livello: +1% metallo, +0,66% cristallo, +0,33% deuterio.', req: { bl: 5, ten: 8, tla: 10, tio: 5 } },
@@ -199,13 +199,13 @@ function newGame(seed) {
 }
 
 /* ------------------------------ economia ------------------------------ */
-/* malus di gestione: il malus grezzo cresce con le colonie oltre la quarta; l'Astrofisica ne toglie il 5% per livello (azzerato al livello 20) */
-const ASTRO_CUT = 0.05;
+/* malus di gestione, in punti percentuali: +3 per ogni colonia oltre la quarta; l'Astrofisica ne sottrae 4 per livello (mai sotto zero); efficienza minima 10% */
+const EMP_PER_COL = 3, ASTRO_PTS = 4, EMP_MAXMALUS = 90;
 function empireMalus(st) {
-  const over = Math.max(0, colonyCount(st) - 4), raw = 1 - 1 / (1 + 0.03 * over), cut = Math.min(1, ASTRO_CUT * (st.tech.tas || 0));
-  return { over, raw, cut, net: raw * (1 - cut) };
+  const over = Math.max(0, colonyCount(st) - 4), raw = EMP_PER_COL * over, cut = ASTRO_PTS * (st.tech.tas || 0), net = Math.min(EMP_MAXMALUS, Math.max(0, raw - cut));
+  return { over, raw, cut, net };
 }
-function empireFactor(st) { return 1 - empireMalus(st).net; }
+function empireFactor(st) { return 1 - empireMalus(st).net / 100; }
 function labLevel(st) { let m = 0; for (const p of st.planets) m = Math.max(m, p.b.bl || 0); return m; }
 function labPower(st) { const l = st.planets.filter(p => !p.moon).map(p => (p.b.bl || 0) * (cmdIs(p, 'sci') ? 1 + 0.25 * p.cmd.lv : 1)).sort((a, b) => b - a); return sum(l.slice(0, 1 + (st.tech.tri || 0))); }
 function capOf(pl, k) { const l = pl.b[k === 'm' ? 'sm' : k === 'c' ? 'sc' : 'sd'] || 0; return 5000 * Math.floor(2.5 * Math.exp(20 * l / 33)) * (cmdIs(pl, 'qm') ? 1 + 0.5 * pl.cmd.lv : 1); }
