@@ -1,3 +1,4 @@
+import json
 #!/usr/bin/env python3
 """Test dell'interfaccia nel browser (Playwright): schede, scorciatoie, luna, riciclaggio, minacce, slot, tema, nessuno scorrimento orizzontale a 400 px.
 Uso: python3 tests/ui.py   (serve `pip install playwright` e un Chromium; prima lancia python3 build.py)"""
@@ -45,7 +46,8 @@ with sync_playwright() as p:
       for(const p of st.planets){delete p.cmd;delete p.kind;}
       return JSON.stringify({v:2,speed:100,paused:true,sel:1,seen:0,st})}""")
     pg2 = b.new_context(viewport={'width': 1280, 'height': 900}).new_page(); errs2 = []; pg2.on('pageerror', lambda e: errs2.append(str(e)))
-    pg2.goto('file://' + page); pg2.evaluate("(o)=>localStorage.setItem('frontiera-stellare-v1',o)", old); pg2.reload(); pg2.wait_for_timeout(600)
+    pg2.add_init_script('if(!sessionStorage.getItem("seeded")){sessionStorage.setItem("seeded","1");localStorage.setItem("frontiera-stellare-v1",' + json.dumps(old) + ')}'); pg2.goto('file://' + page); pg2.wait_for_timeout(600)
+    ok(pg2.evaluate("__game.st().t") > 1000, 'Salvataggio vecchio: caricato davvero (non una nuova partita)')
     pg2.evaluate("()=>{const E=__game.E,st=__game.st();E.advance(st,st.t+86400);__game.renderAll()}")
     for t in ['over', 'build', 'emp', 'col', 'camp', 'mkt', 'map']:
         pg2.evaluate(f"__game.act('tab',{{id:'{t}'}})")
