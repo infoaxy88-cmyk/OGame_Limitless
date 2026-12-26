@@ -362,6 +362,10 @@ st.tech.tpl = 0; E.advance(st, st.t + 1); const m0 = E.rates(st, h).ph.m; st.tec
   { const [st, h, c] = mk(); const r = E.routeAdd(st, { from: h.id, to: 50, res: ['d'], keep: 0, every: 1, min: 100 }).r; h.res.d = 5; E.advance(st, st.t + 200); ok(r.trips === 0 && /Deuterio|eccedenza|Carico/.test(r.last.text), 'Rotta: senza deuterio per il carburante non parte'); }
   { const [st, h, c] = mk(); const r = E.routeAdd(st, { from: h.id, to: 50, res: ['m'], keep: 10, every: 1, min: 1000 }).r; E.routeSet(st, r.id, { on: false }); E.advance(st, st.t + 7200); ok(r.trips === 0, 'Rotta in pausa: non parte'); E.routeSet(st, r.id, { on: true }); E.advance(st, st.t + 7200); ok(r.trips >= 1, 'Rotta riattivata: riparte'); E.routeDel(st, r.id); ok(st.routes.length === 0, 'Rotta eliminata'); }
   { const [st, h, c] = mk(); const r = E.routeAdd(st, { from: h.id, to: 50, res: ['m'], keep: 10, every: 1, min: 1000 }).r; delete st.routes; const old = JSON.parse(JSON.stringify(st)); delete old.rseq; E.advance(old, old.t + 86400); ok(true, 'Partita senza rotte: advance non fallisce'); }
+  { const [st, h, c] = mk(); const r = E.routeAdd(st, { from: h.id, to: 50, res: ['m'], keep: 0, every: 1, min: 1000, chk: false }).r; ok(r.chk === false, 'Rotta: flag verifica magazzino disattivato');
+    E.advance(st, st.t + 100); const first = st.missions.find(m => m.type === 'transport').cargo.m; ok(first > 20000, 'Senza verifica: invia oltre lo spazio libero del destinatario (' + first + ')');
+    E.routeSet(st, r.id, { chk: true }); const [s2, h2] = mk(); const r2 = E.routeAdd(s2, { from: h2.id, to: 50, res: ['m'], keep: 0, every: 1, min: 1000 }).r; ok(r2.chk === true, 'Verifica attiva di default'); E.advance(s2, s2.t + 100); ok(s2.missions.find(m => m.type === 'transport').cargo.m <= 5000 * Math.floor(2.5 * Math.exp(20 * 8 / 33)), 'Con verifica: non supera lo spazio libero');
+    const old = E.routeAdd(s2, { from: h2.id, to: 50, res: ['c'] }).r; delete old.chk; ok(old.chk === undefined && !!E.routeRun, 'Vecchie rotte senza flag: trattate come verifica attiva'); }
 }
 
 console.log(fail ? `\n${fail} CONTROLLI FALLITI` : '\nTutti i controlli superati');

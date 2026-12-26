@@ -1247,7 +1247,7 @@ function routeAdd(st, o) {
   if (a === b) return { ok: false, err: 'Origine e destinazione devono essere diverse' };
   const res = RES.filter(k => o.res && o.res.includes(k)); if (!res.length) return { ok: false, err: 'Scegli almeno una risorsa' };
   if (st.routes.length >= ROUTE_MAX) return { ok: false, err: 'Massimo ' + ROUTE_MAX + ' rotte' };
-  const r = { id: (st.rseq = (st.rseq || 0) + 1), from: a.id, to: b.id, res, keep: Math.max(0, Math.min(100, Math.floor(o.keep == null ? 50 : o.keep))), every: Math.max(1, Math.min(168, Math.floor(o.every || 6))), min: Math.max(0, Math.floor(o.min == null ? 10000 : o.min)), ship: ['auto', 'n_cp', 'n_cl'].includes(o.ship) ? o.ship : 'auto', on: true, next: st.t + 60, trips: 0, moved: { m: 0, c: 0, d: 0 }, fuel: 0, last: null };
+  const r = { id: (st.rseq = (st.rseq || 0) + 1), from: a.id, to: b.id, res, keep: Math.max(0, Math.min(100, Math.floor(o.keep == null ? 50 : o.keep))), every: Math.max(1, Math.min(168, Math.floor(o.every || 6))), min: Math.max(0, Math.floor(o.min == null ? 10000 : o.min)), ship: ['auto', 'n_cp', 'n_cl'].includes(o.ship) ? o.ship : 'auto', chk: o.chk !== false, on: true, next: st.t + 60, trips: 0, moved: { m: 0, c: 0, d: 0 }, fuel: 0, last: null };
   st.routes.push(r); st.ver++; return { ok: true, r };
 }
 function routeSet(st, id, patch) {
@@ -1255,6 +1255,7 @@ function routeSet(st, id, patch) {
   if ('on' in patch) { r.on = !!patch.on; if (r.on && r.next < st.t) r.next = st.t + 60; }
   if ('keep' in patch) r.keep = Math.max(0, Math.min(100, Math.floor(patch.keep) || 0));
   if ('every' in patch) r.every = Math.max(1, Math.min(168, Math.floor(patch.every) || 1));
+  if ('chk' in patch) r.chk = !!patch.chk;
   if ('min' in patch) r.min = Math.max(0, Math.floor(patch.min) || 0);
   st.ver++; return { ok: true, r };
 }
@@ -1266,7 +1267,7 @@ function routeRun(st, r) {
   const to = { g: dst.g, s: dst.s, p: dst.p, m: dst.moon ? 1 : 0 };
   const inflight = k => st.missions.filter(m => m.side === 'p' && m.type === 'transport' && m.phase === 'out' && m.to.g === to.g && m.to.s === to.s && m.to.p === to.p && !!m.to.m === !!to.m).reduce((a, m) => a + (m.cargo[k] || 0), 0);
   const amt = { m: 0, c: 0, d: 0 }; let anySurplus = false;
-  for (const k of r.res) { const surplus = src.res[k] - capOf(src, k) * r.keep / 100, room = capOf(dst, k) - dst.res[k] - inflight(k); if (surplus >= 1) anySurplus = true; amt[k] = Math.floor(Math.max(0, Math.min(surplus, room))); }
+  for (const k of r.res) { const surplus = src.res[k] - capOf(src, k) * r.keep / 100, room = r.chk === false ? Infinity : capOf(dst, k) - dst.res[k] - inflight(k); if (surplus >= 1) anySurplus = true; amt[k] = Math.floor(Math.max(0, Math.min(surplus, room))); }
   let total = amt.m + amt.c + amt.d; if (total < Math.max(1, r.min)) return fail(total < 1 ? (anySurplus ? 'Magazzino del destinatario pieno' : 'Nessuna eccedenza da inviare') : `Carico troppo piccolo (${total} < ${r.min})`);
   const ids = r.ship === 'auto' ? ['n_cp', 'n_cl'] : [r.ship], fleet = {}; let rem = total;
   for (const id of ids) { const n = Math.min(src.fleet[id] || 0, Math.ceil(rem / UNITS[id].cg)); if (n > 0) { fleet[id] = n; rem -= n * UNITS[id].cg; } if (rem <= 0) break; }

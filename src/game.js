@@ -456,7 +456,7 @@ function colRows() {
 function colIds() { const ids = Object.keys(ui.cs).filter(k => ui.cs[k]).map(Number).filter(id => st.planets.some(p => p.id === id)); return ids.length ? ids : undefined; }
 function routesTab() {
   const pls = st.planets, label = p => `${esc(p.name)} [${p.g}:${p.s}:${p.p}]${p.moon ? ' (luna)' : ''}`;
-  if (!ui.rt) ui.rt = { from: ui.sel, to: 0, res: { m: 1, c: 1, d: 0 }, keep: 50, every: 6, min: 10000, ship: 'auto' };
+  if (!ui.rt) ui.rt = { from: ui.sel, to: 0, res: { m: 1, c: 1, d: 0 }, keep: 50, every: 6, min: 10000, ship: 'auto', chk: 1 };
   const R = ui.rt; if (!pls.some(p => p.id === R.from)) R.from = ui.sel; if (!pls.some(p => p.id === R.to) || R.to === R.from) R.to = (pls.find(p => p.id !== R.from) || {}).id || 0;
   const opt = (v) => pls.map(p => `<option value="${p.id}" ${p.id === v ? 'selected' : ''}>${label(p)}</option>`).join('');
   const routes = st.routes || [];
@@ -467,12 +467,13 @@ function routesTab() {
   <label for="rt-keep">Riserva (% magazzino)</label><input type="number" id="rt-keep" min="0" max="100" data-in="rtnum" data-k="keep" value="${R.keep}" style="width:90px">
   <label for="rt-every">Ogni (ore)</label><input type="number" id="rt-every" min="1" max="168" data-in="rtnum" data-k="every" value="${R.every}" style="width:90px">
   <label for="rt-min">Carico minimo</label><input type="number" id="rt-min" min="0" data-in="rtnum" data-k="min" value="${R.min}" style="width:120px">
+  <label for="rt-chk">Magazzino del destinatario</label><label class="chk"><input type="checkbox" id="rt-chk" data-in="rtchk" ${R.chk ? 'checked' : ''}> Verifica lo spazio libero (non inviare più di quanto entra)</label>
   <label for="rt-ship">Navi</label><select id="rt-ship" data-in="rtship">${[['auto', 'Automatico (grandi poi piccole)'], ['n_cp', 'Solo Cargo grandi'], ['n_cl', 'Solo Cargo piccoli']].map(x => `<option value="${x[0]}" ${R.ship === x[0] ? 'selected' : ''}>${x[1]}</option>`).join('')}</select></div>
   <p><button class="btn" data-act="rtadd" ${pls.length < 2 ? 'disabled' : ''}>Crea rotta</button> <span class="dim">${routes.length}/${E.ROUTE_MAX} rotte</span></p></div>`;
-  const list = routes.length ? `<div class="panel"><h2>ROTTE ATTIVE</h2><div class="tw"><table><tr><th>STATO</th><th>ROTTA</th><th>RISORSE</th><th>RISERVA</th><th>OGNI</th><th>PROSSIMA</th><th>VIAGGI</th><th>TRASPORTATO</th><th>ULTIMO ESITO</th><th></th></tr>${routes.map(r => {
+  const list = routes.length ? `<div class="panel"><h2>ROTTE ATTIVE</h2><div class="tw"><table><tr><th>STATO</th><th>ROTTA</th><th>RISORSE</th><th>RISERVA</th><th>VERIFICA DEST.</th><th>OGNI</th><th>PROSSIMA</th><th>VIAGGI</th><th>TRASPORTATO</th><th>ULTIMO ESITO</th><th></th></tr>${routes.map(r => {
     const a = E.planetById(st, r.from), b = E.planetById(st, r.to);
-    return `<tr><td><b class="${r.on ? 'good' : 'dim'}">${r.on ? 'ATTIVA' : 'IN PAUSA'}</b></td><td>${a ? label(a) : '?'} → ${b ? label(b) : '?'}</td><td>${r.res.map(k => `<i class="dot ${k}" title="${E.RN[k]}"></i>`).join(' ')}</td><td>${r.keep}%</td><td>${r.every} h</td><td>${r.on ? dur(Math.max(0, r.next - st.t)) : '—'}</td><td>${r.trips}</td><td>${RES.map(k => fmt(r.moved[k])).join(' / ')}<br><span class="dim">carburante ${fmt(r.fuel)}</span></td><td class="${r.last ? (r.last.ok ? 'good' : 'warn') : 'dim'}">${r.last ? esc(r.last.text) : 'in attesa della prima partenza'}</td><td><button class="btn sm ghost" data-act="rttog" data-id="${r.id}">${r.on ? 'Pausa' : 'Attiva'}</button> <button class="btn sm ghost" data-act="rtnow" data-id="${r.id}">Parti ora</button> <button class="btn sm ghost" data-act="rtdel" data-id="${r.id}">Elimina</button></td></tr>`;
-  }).join('')}</table></div><p class="dim">Il carico minimo evita viaggi quasi vuoti. Se il magazzino di destinazione è pieno, la rotta aspetta. Le navi tornano a casa da sole e ripartono al giro successivo.</p></div>` : `<div class="panel"><h2>ROTTE ATTIVE</h2><p class="dim">Nessuna rotta. Creane una qui sopra per spostare in automatico le risorse in eccesso, per esempio dalle colonie che producono molto alla capitale che costruisce.</p></div>`;
+    return `<tr><td><b class="${r.on ? 'good' : 'dim'}">${r.on ? 'ATTIVA' : 'IN PAUSA'}</b></td><td>${a ? label(a) : '?'} → ${b ? label(b) : '?'}</td><td>${r.res.map(k => `<i class="dot ${k}" title="${E.RN[k]}"></i>`).join(' ')}</td><td>${r.keep}%</td><td><button class="btn sm ghost" data-act="rtchk" data-id="${r.id}" title="Attiva o disattiva il controllo dello spazio libero nel magazzino di destinazione">${r.chk === false ? 'No' : 'Sì'}</button></td><td>${r.every} h</td><td>${r.on ? dur(Math.max(0, r.next - st.t)) : '—'}</td><td>${r.trips}</td><td>${RES.map(k => fmt(r.moved[k])).join(' / ')}<br><span class="dim">carburante ${fmt(r.fuel)}</span></td><td class="${r.last ? (r.last.ok ? 'good' : 'warn') : 'dim'}">${r.last ? esc(r.last.text) : 'in attesa della prima partenza'}</td><td><button class="btn sm ghost" data-act="rttog" data-id="${r.id}">${r.on ? 'Pausa' : 'Attiva'}</button> <button class="btn sm ghost" data-act="rtnow" data-id="${r.id}">Parti ora</button> <button class="btn sm ghost" data-act="rtdel" data-id="${r.id}">Elimina</button></td></tr>`;
+  }).join('')}</table></div><p class="dim">Il carico minimo evita viaggi quasi vuoti. Con la verifica attiva, se il magazzino di destinazione è pieno la rotta aspetta; senza verifica le navi partono comunque e l'eccedenza oltre la capacità si perde in produzione futura (il magazzino pieno non produce di più). Le navi tornano a casa da sole e ripartono al giro successivo.</p></div>` : `<div class="panel"><h2>ROTTE ATTIVE</h2><p class="dim">Nessuna rotta. Creane una qui sopra per spostare in automatico le risorse in eccesso, per esempio dalle colonie che producono molto alla capitale che costruisce.</p></div>`;
   return `<div class="cols">${form}</div>${list}`;
 }
 function colTab() {
@@ -601,9 +602,10 @@ function act(a, d, el) {
     case 'colnone': ui.cs = {}; return renderMain();
     case 'coldng': ui.cs = {}; for (const x of colRows()) if (x.rk[2] < 2) ui.cs[x.p.id] = true; return renderMain();
     case 'colsort': ui.colSort = d.k; return renderMain();
-    case 'rtadd': { const R = ui.rt; r = E.routeAdd(st, { from: R.from, to: R.to, res: RES.filter(k => R.res[k]), keep: R.keep, every: R.every, min: R.min, ship: R.ship }); if (!r.ok) toast(r.err, true); else toast('Rotta creata: la prima partenza è tra un minuto'); return renderMain(); }
+    case 'rtadd': { const R = ui.rt; r = E.routeAdd(st, { from: R.from, to: R.to, res: RES.filter(k => R.res[k]), keep: R.keep, every: R.every, min: R.min, ship: R.ship, chk: !!R.chk }); if (!r.ok) toast(r.err, true); else toast('Rotta creata: la prima partenza è tra un minuto'); return renderMain(); }
     case 'rttog': { const x = (st.routes || []).find(q => q.id === +d.id); if (x) E.routeSet(st, x.id, { on: !x.on }); return renderMain(); }
     case 'rtnow': { const x = (st.routes || []).find(q => q.id === +d.id); if (x) { r = E.routeRun(st, x); toast(r.ok ? 'Navi in partenza' : r.err, !r.ok); st.ver++; } return renderAll(); }
+    case 'rtchk': { const x = (st.routes || []).find(q => q.id === +d.id); if (x) E.routeSet(st, x.id, { chk: x.chk === false }); return renderMain(); }
     case 'rtdel': E.routeDel(st, +d.id); return renderMain();
     case 'colflt': ui.colFlt = d.k; return renderMain();
     case 'trpct': ui.tr.amt = Math.max(1, Math.floor(pl.res[ui.tr.give] * (+d.p) / 100)); return renderMain();
@@ -652,6 +654,7 @@ document.addEventListener('change', e => {
   else if (k === 'rtfrom') { ui.rt.from = +t.value; renderMain(); }
   else if (k === 'rtto') ui.rt.to = +t.value;
   else if (k === 'rtship') ui.rt.ship = t.value;
+  else if (k === 'rtchk') ui.rt.chk = t.checked ? 1 : 0;
   else if (k === 'rtres') ui.rt.res[t.dataset.k] = t.checked ? 1 : 0;
   else if (k === 'masssel') ui.massSel = t.value;
   else if (k === 'masslvl') ui.massLvl = Math.max(1, Math.min(60, Math.floor(+t.value) || 1));

@@ -133,4 +133,4 @@ Missione "Spedizione" verso un punto di spazio libero: esito casuale (giacimenti
 
 ## Rotte commerciali automatiche
 
-Scheda "Rotte": scegli origine, destinazione, risorse, riserva (% del magazzino da non toccare), intervallo in ore e carico minimo. A ogni scadenza le navi da carico a casa (grandi poi piccole, o solo un tipo) partono da sole con l'eccedenza, senza superare la capacità del magazzino di destinazione (contando anche i carichi in viaggio) e pagando il carburante in deuterio. Max 30 rotte. Le partite esistenti ricevono la lista `routes` vuota alla prima apertura.
+Scheda "Rotte": scegli origine, destinazione, risorse, riserva (% del magazzino da non toccare), intervallo in ore e carico minimo. A ogni scadenza le navi da carico a casa (grandi poi piccole, o solo un tipo) partono da sole con l'eccedenza, senza superare la capacità del magazzino di destinazione (contando anche i carichi in viaggio; il controllo si può disattivare con il flag "verifica magazzino del destinatario") e pagando il carburante in deuterio. Max 30 rotte. Le partite esistenti ricevono la lista `routes` vuota alla prima apertura.
