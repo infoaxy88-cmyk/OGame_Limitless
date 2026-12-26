@@ -508,12 +508,13 @@ function solarNeeded(st, pl) {
   return n;
 }
 function integrate(pl, dt) {
-  const r = pl._r;
+  const r = pl._r; let made = 0;
   for (const k of RES) {
     const x = pl.res[k], v = r[k];
-    if (v > 0) { const cap = capOf(pl, k); if (x < cap) pl.res[k] = Math.min(cap, x + v * dt); }
+    if (v > 0) { const cap = capOf(pl, k); if (x < cap) { pl.res[k] = Math.min(cap, x + v * dt); made += pl.res[k] - x; } }
     else if (v < 0) { const y = x + v * dt; pl.res[k] = y < 1e-6 ? 0 : y; }
   }
+  return made;
 }
 function canPay(pl, cost) { return pl.res.m >= cost[0] && pl.res.c >= cost[1] && pl.res.d >= cost[2]; }
 function pay(st, pl, cost, mul) { pl.res.m -= cost[0]; pl.res.c -= cost[1]; pl.res.d -= cost[2]; st.spent += (cost[0] + cost[1] + cost[2]) * (mul || 1); }
@@ -572,7 +573,7 @@ function cancelBuild(st, pid) {
 function completeBuild(st, pl) {
   const b = pl.bq.shift();
   if (b.id === 'moon') { const mo = createMoon(st, pl); log(st, `${pl.name}: è nata la ${mo.name}!`, 'ok'); }
-  else { pl.b[b.id] = b.lvl; log(st, `${pl.name}: ${nameOf(b.id)} livello ${b.lvl} completato.`, 'ok'); if (cmdIs(pl, 'eng') || cmdIs(pl, 'yard')) cmdXp(st, pl, 4 + b.lvl); }
+  else { pl.b[b.id] = b.lvl; log(st, `${pl.name}: ${nameOf(b.id)} livello ${b.lvl} completato.`, 'ok'); if (cmdIs(pl, 'yard')) cmdXp(st, pl, 4 + b.lvl); }
   startBuild(st, pl);
 }
 const bump = (st, k, n) => { st.stats[k] = (st.stats[k] || 0) + (n == null ? 1 : n); };
@@ -1086,7 +1087,7 @@ const CMD = {
   sci: { n: 'Scienziato', d: '+25% per livello al contributo di questo laboratorio' },
   yard: { n: 'Capocantiere', d: '-10% per livello ai tempi di costruzione di edifici, navi e difese' },
 };
-const CMD_MAX = 3, CMD_RANK_XP = [50, 200, 600, 1500, 4000], CMD_RANKS = ['Recluta', 'Ufficiale', 'Veterano', 'Esperto', 'Maestro', 'Leggenda'];
+const CMD_ENG_DIV = 3000, CMD_MAX = 3, CMD_RANK_XP = [50, 200, 600, 1500, 4000], CMD_RANKS = ['Recluta', 'Ufficiale', 'Veterano', 'Esperto', 'Maestro', 'Leggenda'];
 const CMD_TRAITS = {
   eng: [['metallurgo', 'Metallurgo', '+10% produzione di metallo'], ['chimico', 'Chimico', '+15% produzione di deuterio']],
   adm: [['tattico', 'Tattico', '+10% di potenza della flotta e delle difese'], ['bastione', 'Bastione', '+20% alle difese del pianeta']],
@@ -1732,7 +1733,7 @@ function advance(st, target) {
     if (st.ct) { if (st.ct.next < nt) nt = st.ct.next; for (const c of st.ct.active) if (c.due < nt) nt = c.due; }
     if (nt < st.t) nt = st.t;
     const dt = nt - st.t;
-    if (dt > 0) for (const pl of st.planets) integrate(pl, dt);
+    if (dt > 0) for (const pl of st.planets) { const made = integrate(pl, dt); if (made > 0 && pl.cmd && pl.cmd.t === 'eng') cmdXp(st, pl, made / CMD_ENG_DIV); }
     st.t = nt; process(st);
   }
   for (const pl of st.planets) pl._r = rates(st, pl);
@@ -2491,7 +2492,7 @@ function cmdPanel(pl) {
     const d = E.CMD[C.t], up = C.lv < E.CMD_MAX ? E.cmdCost(st, C.lv + 1) : null;
     const rk = E.cmdRank(pl), xp = C.xp || 0, lo = rk ? E.CMD_RANK_XP[rk - 1] : 0, hi = E.CMD_RANK_XP[rk], tr = E.CMD_TRAITS[C.t], ti = (C.trait || 0) % 2;
     const xbar = hi ? `<div style="height:6px;background:var(--bg2,#0006);margin:4px 0"><div style="height:100%;width:${Math.round(100 * (xp - lo) / (hi - lo))}%;background:var(--yel)"></div></div><span class="dim">XP ${fmt(xp)}/${fmt(hi)} per il prossimo grado</span>` : `<span class="dim">XP ${fmt(xp)} · grado massimo</span>`;
-    return `<div class="panel"><h2>Comandante</h2>${head}<p><b class="good">${esc(E.cmdName(pl))}</b> · ${d.n} · livello ${C.lv}/${E.CMD_MAX} · <b class="warn">${E.CMD_RANKS[rk]}</b> <span class="dim">(+${rk * 8}% all'effetto)</span></p>${xbar}<p class="dim">${d.d}</p><p>Specialità: <b class="${rk >= 3 ? 'good' : 'dim'}">${tr[ti][1]}</b> <span class="dim">· ${tr[ti][2]} ${rk >= 3 ? '(attiva)' : '(si sblocca al grado Veterano)'}</span></p><p class="dim">L'esperienza cresce così: ${({ eng: 'edifici completati', adm: 'battaglie e raid respinti', qm: 'viaggi delle rotte commerciali', sci: 'ricerche completate', yard: 'edifici e unità costruiti' })[C.t]}.</p><div class="row">${up ? `<button class="btn sm" data-act="cmdup" ${E.canPay(pl, up) ? '' : 'disabled'}>Promuovi (${fmt(up[0])} / ${fmt(up[1])} / ${fmt(up[2])})</button>` : ''}<button class="btn sm red" data-act="cmddis">Congeda</button></div></div>`;
+    return `<div class="panel"><h2>Comandante</h2>${head}<p><b class="good">${esc(E.cmdName(pl))}</b> · ${d.n} · livello ${C.lv}/${E.CMD_MAX} · <b class="warn">${E.CMD_RANKS[rk]}</b> <span class="dim">(+${rk * 8}% all'effetto)</span></p>${xbar}<p class="dim">${d.d}</p><p>Specialità: <b class="${rk >= 3 ? 'good' : 'dim'}">${tr[ti][1]}</b> <span class="dim">· ${tr[ti][2]} ${rk >= 3 ? '(attiva)' : '(si sblocca al grado Veterano)'}</span></p><p class="dim">L'esperienza cresce così: ${({ eng: 'risorse prodotte da questo pianeta (1 XP ogni 3.000)', adm: 'battaglie e raid respinti', qm: 'viaggi delle rotte commerciali', sci: 'ricerche completate', yard: 'edifici e unità costruiti' })[C.t]}.</p><div class="row">${up ? `<button class="btn sm" data-act="cmdup" ${E.canPay(pl, up) ? '' : 'disabled'}>Promuovi (${fmt(up[0])} / ${fmt(up[1])} / ${fmt(up[2])})</button>` : ''}<button class="btn sm red" data-act="cmddis">Congeda</button></div></div>`;
   }
   const c = E.cmdCost(st, 1), free = used < slots;
   return `<div class="panel"><h2>Comandante</h2>${head}<p class="dim">Costo di assunzione: ${fmt(c[0])} metallo, ${fmt(c[1])} cristallo, ${fmt(c[2])} deuterio (cresce con il numero di comandanti).</p><div class="cards">${Object.keys(E.CMD).map(t => `<div class="card"><h3>${E.CMD[t].n}</h3><p class="dim">${E.CMD[t].d}</p>${E.CMD_TRAITS[t].map((x, i) => `<p class="dim" style="font-size:11px">Specialità ${x[1]}: ${x[2]}</p><button class="btn sm" data-act="cmdhire" data-t="${t}" data-tr="${i}" ${free && E.canPay(pl, c) ? '' : 'disabled'}>Assumi ${x[1]}</button>`).join(' ')}</div>`).join('')}</div></div>`;

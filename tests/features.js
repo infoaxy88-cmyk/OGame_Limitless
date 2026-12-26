@@ -463,7 +463,7 @@ st.tech.tpl = 0; E.advance(st, st.t + 1); const m0 = E.rates(st, h).ph.m; st.tec
   h.cmd.xp = 700; h.cmd.trait = 0; const r1 = E.rates(x, h).m; h.cmd.trait = 1; const r2 = E.rates(x, h).m; ok(r1 > r2, 'Specialità Metallurgo (grado 3) attiva solo se scelta');
   h.cmd.xp = 100; h.cmd.trait = 0; const r3 = E.rates(x, h).m; h.cmd.xp = 199; ok(Math.abs(E.rates(x, h).m - r3) < 1e-6, 'Specialità non attiva prima del grado 3');
   delete h.cmd; ok(E.cmdHire(x, h.id, 'adm', 1).ok && h.cmd.trait === 1 && h.cmd.xp === 0 && h.cmd.name, 'Assunzione con specialità e nome');
-  h.cmd = { t: 'eng', lv: 1, xp: 0, trait: 0 }; h.b.bm = 10; E.enqueueBuild(x, h.id, 'bm'); E.advance(x, x.t + 5 * 86400); ok(h.cmd.xp > 0, 'XP guadagnata completando edifici: ' + h.cmd.xp);
+  h.cmd = { t: 'eng', lv: 1, xp: 0, trait: 0 }; h.b.bm = 10; h.res = { m: 0, c: 0, d: 0 }; E.advance(x, x.t + 5 * 86400); ok(h.cmd.xp > 1, 'XP dell\'ingegnere dalle risorse prodotte: ' + Math.round(h.cmd.xp));
   const y = E.newGame(98), hy = y.planets[0]; hy.cmd = { t: 'sci', lv: 1 }; hy.res = { m: 1e7, c: 1e7, d: 1e7 }; hy.b.bl = 5; E.advance(y, 5); E.enqueueResearch(y, hy.id, 'ten'); E.advance(y, y.t + 10 * 86400); ok((hy.cmd.xp || 0) > 0, 'XP dello scienziato dalle ricerche');
   JSON.parse(JSON.stringify(x));
 }

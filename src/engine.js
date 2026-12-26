@@ -271,12 +271,13 @@ function solarNeeded(st, pl) {
   return n;
 }
 function integrate(pl, dt) {
-  const r = pl._r;
+  const r = pl._r; let made = 0;
   for (const k of RES) {
     const x = pl.res[k], v = r[k];
-    if (v > 0) { const cap = capOf(pl, k); if (x < cap) pl.res[k] = Math.min(cap, x + v * dt); }
+    if (v > 0) { const cap = capOf(pl, k); if (x < cap) { pl.res[k] = Math.min(cap, x + v * dt); made += pl.res[k] - x; } }
     else if (v < 0) { const y = x + v * dt; pl.res[k] = y < 1e-6 ? 0 : y; }
   }
+  return made;
 }
 function canPay(pl, cost) { return pl.res.m >= cost[0] && pl.res.c >= cost[1] && pl.res.d >= cost[2]; }
 function pay(st, pl, cost, mul) { pl.res.m -= cost[0]; pl.res.c -= cost[1]; pl.res.d -= cost[2]; st.spent += (cost[0] + cost[1] + cost[2]) * (mul || 1); }
@@ -335,7 +336,7 @@ function cancelBuild(st, pid) {
 function completeBuild(st, pl) {
   const b = pl.bq.shift();
   if (b.id === 'moon') { const mo = createMoon(st, pl); log(st, `${pl.name}: è nata la ${mo.name}!`, 'ok'); }
-  else { pl.b[b.id] = b.lvl; log(st, `${pl.name}: ${nameOf(b.id)} livello ${b.lvl} completato.`, 'ok'); if (cmdIs(pl, 'eng') || cmdIs(pl, 'yard')) cmdXp(st, pl, 4 + b.lvl); }
+  else { pl.b[b.id] = b.lvl; log(st, `${pl.name}: ${nameOf(b.id)} livello ${b.lvl} completato.`, 'ok'); if (cmdIs(pl, 'yard')) cmdXp(st, pl, 4 + b.lvl); }
   startBuild(st, pl);
 }
 const bump = (st, k, n) => { st.stats[k] = (st.stats[k] || 0) + (n == null ? 1 : n); };
@@ -849,7 +850,7 @@ const CMD = {
   sci: { n: 'Scienziato', d: '+25% per livello al contributo di questo laboratorio' },
   yard: { n: 'Capocantiere', d: '-10% per livello ai tempi di costruzione di edifici, navi e difese' },
 };
-const CMD_MAX = 3, CMD_RANK_XP = [50, 200, 600, 1500, 4000], CMD_RANKS = ['Recluta', 'Ufficiale', 'Veterano', 'Esperto', 'Maestro', 'Leggenda'];
+const CMD_ENG_DIV = 3000, CMD_MAX = 3, CMD_RANK_XP = [50, 200, 600, 1500, 4000], CMD_RANKS = ['Recluta', 'Ufficiale', 'Veterano', 'Esperto', 'Maestro', 'Leggenda'];
 const CMD_TRAITS = {
   eng: [['metallurgo', 'Metallurgo', '+10% produzione di metallo'], ['chimico', 'Chimico', '+15% produzione di deuterio']],
   adm: [['tattico', 'Tattico', '+10% di potenza della flotta e delle difese'], ['bastione', 'Bastione', '+20% alle difese del pianeta']],
@@ -1495,7 +1496,7 @@ function advance(st, target) {
     if (st.ct) { if (st.ct.next < nt) nt = st.ct.next; for (const c of st.ct.active) if (c.due < nt) nt = c.due; }
     if (nt < st.t) nt = st.t;
     const dt = nt - st.t;
-    if (dt > 0) for (const pl of st.planets) integrate(pl, dt);
+    if (dt > 0) for (const pl of st.planets) { const made = integrate(pl, dt); if (made > 0 && pl.cmd && pl.cmd.t === 'eng') cmdXp(st, pl, made / CMD_ENG_DIV); }
     st.t = nt; process(st);
   }
   for (const pl of st.planets) pl._r = rates(st, pl);
