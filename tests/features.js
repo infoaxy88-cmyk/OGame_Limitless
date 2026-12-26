@@ -369,5 +369,104 @@ st.tech.tpl = 0; E.advance(st, st.t + 1); const m0 = E.rates(st, h).ph.m; st.tec
   { const [st, h, c] = mk(); let n = 0; for (let i = 0; i < 60; i++) if (E.routeAdd(st, { from: h.id, to: 50, res: ['m'] }).ok) n++; ok(n === 50 && E.ROUTE_MAX === 50, 'Massimo 50 rotte'); }
 }
 
+/* ---- mercato dinamico ---- */
+{
+  const x = E.newGame(71); const base = E.tradeQuote(x, 'm', 'd', 3000); ok(x.mk === undefined || x.mk.c === 1, 'Mercato: prezzi iniziali al valore base');
+  E.advance(x, 10); ok(!!x.mk && x.mk.h.length >= 1, 'Mercato: creato anche nelle partite esistenti');
+  let mn = 9, mx = 0; for (let d = 0; d < 300; d++) { E.advance(x, x.t + 86400); for (const k of ['c', 'd']) { mn = Math.min(mn, x.mk[k]); mx = Math.max(mx, x.mk[k]); } }
+  ok(mn >= 0.6 - 1e-9 && mx <= 1.7 + 1e-9 && mx - mn > 0.3, `Mercato: i prezzi oscillano nei limiti (${mn.toFixed(2)}-${mx.toFixed(2)})`);
+  ok(x.mk.h.length <= 80 && x.mk.h.length > 40, 'Mercato: storico limitato'); x.mk.d = 1.5; x.mk.c = 1; ok(E.tradeQuote(x, 'm', 'd', 3000) < base * 0.8, 'Mercato: deuterio caro, ne ricevi meno'); x.mk.d = 0.7; ok(E.tradeQuote(x, 'm', 'd', 3000) > base * 1.3, 'Mercato: deuterio economico, ne ricevi di più');
+  const y = E.newGame(72); delete y.mk; ok(E.tradeQuote(y, 'm', 'c', 1000) > 0, 'Mercato: quotazione senza listino (vecchio salvataggio)');
+}
+
+/* ---- reliquie ---- */
+{
+  const x = E.newGame(73), h = x.planets[0]; h.b.bm = 12; h.b.bc = 8; h.b.bd = 8; h.b.bs = 30; E.advance(x, 10);
+  ok(!x.rel && E.relBonus(x, 'm') === 0 && E.relSlots(x) === 2, 'Reliquie: nessuna nei vecchi salvataggi, 2 slot di base');
+  const r0 = E.rates(x, h), a = E.relGive(x, 0); x.rel.have[0].t = 'r1'; ok(E.relEquip(x, a.id).ok, 'Reliquia equipaggiata');
+  ok(E.rates(x, h).m > r0.m * 1.04 && E.rates(x, h).m < r0.m * 1.06, 'Pepita vivente comune: +5% metallo');
+  const b = E.relGive(x, 2); x.rel.have[1].t = 'r1'; ok(!E.relEquip(x, b.id).ok, 'Reliquie: non due dello stesso tipo');
+  const c = E.relGive(x, 2); x.rel.have[2].t = 'r5'; ok(E.relEquip(x, c.id).ok, 'Seconda reliquia equipaggiata');
+  const d = E.relGive(x, 1); x.rel.have[3].t = 'r4'; ok(!E.relEquip(x, d.id).ok, 'Reliquie: slot esauriti');
+  const f0 = E.flightInfo(x, { n_cr: 3 }, h, { g: 1, s: 30, p: 2 }, 100).dur; E.relUnequip(x, c.id); const f1 = E.flightInfo(x, { n_cr: 3 }, h, { g: 1, s: 30, p: 2 }, 100).dur; ok(f1 > f0 * 1.1, 'Astrolabio leggendario: voli -12%'); ok(E.relEquip(x, d.id).ok, 'Slot liberato: nuova reliquia equipaggiabile');
+  const t = { fee: 0 }; x.rel.have.push({ id: 99, t: 'r10', q: 2 }); E.relUnequip(x, a.id); E.relEquip(x, 99); ok(Math.abs(E.tradeFee(x) - 0.15) < 1e-9, 'Sigillo mercantile: commissione ridotta di 5 punti');
+  let found = 0, tot = 0; for (let sd = 0; sd < 150; sd++) { const y = E.newGame(1100 + sd), hy = y.planets[0]; hy.res.d = 1e6; hy.fleet = { n_cr: 40 }; E.advance(y, 5); E.sendFleet(y, hy.id, { n_cr: 40 }, { g: 1, s: 26, p: 1 }, 'expedition', 100); E.advance(y, y.t + 5 * 86400); tot++; if (y.rel && y.rel.have.length) found++; }
+  ok(found > 2 && found < tot * 0.3, `Reliquie dalle spedizioni: ${found}/${tot}`);
+}
+
+/* ---- rovine antiche ---- */
+{
+  const mk = sd => { const x = E.newGame(sd), h = x.planets[0]; h.b.bm = 12; h.b.bc = 8; h.b.bd = 8; h.b.bs = 30; h.res.d = 1e6; E.advance(x, 10); return x; };
+  const x = mk(81), h = x.planets[0];
+  ok(!x.ruins, 'Rovine: assenti nei vecchi salvataggi');
+  const ru = E.ruinSpawn(x); ok(ru && E.ruinsOf(x)[ru.key], 'Rovina generata');
+  ok(['void', 'free'].includes(E.tileState(x, ru.g, ru.s, ru.p)), 'Rovina su tile non occupato');
+  let n = 0; while (E.ruinSpawn(x)) n++; ok(Object.keys(E.ruinsOf(x)).length === E.RUIN_MAX, 'Massimo rovine attive');
+  // scadenza
+  const y = mk(82); const r2 = E.ruinSpawn(y); y.t += 8 * 86400; ok(!E.ruinsOf(y)[r2.key], 'Rovina scaduta rimossa');
+  // spedizione su rovina: scelta
+  function trip(sd, choice) {
+    const z = mk(sd), hz = z.planets[0]; hz.fleet = { n_cr: 20, n_cl: 10 }; const rr = E.ruinSpawn(z);
+    const rs = E.sendFleet(z, hz.id, { n_cr: 20, n_cl: 10 }, { g: rr.g, s: rr.s, p: rr.p }, 'expedition', 100); if (!rs.ok) throw new Error(rs.err);
+    E.advance(z, z.t + rs.m.dur + 5);
+    const pe = z.ev.pend.find(e => e.id === 'ruin'); return { z, hz, rr, pe, m: rs.m };
+  }
+  const t1 = trip(83); ok(t1.pe && t1.m.hold, 'Spedizione su rovina: decisione in attesa e flotta trattenuta');
+  ok(E.choiceView(t1.z, t1.pe).opts.length === 3, 'Rovina: tre opzioni');
+  const res = E.evChoose(t1.z, t1.pe.uid, 'leave'); ok(res.ok && E.ruinsOf(t1.z)[t1.rr.key], 'Ritirata: rovina resta');
+  E.advance(t1.z, t1.z.t + t1.m.dur + 10); ok(t1.hz.fleet.n_cr === 20 && t1.hz.fleet.n_cl === 10, 'Flotta rientrata intatta');
+  const t2 = trip(84); const r0 = t2.hz.res.m; E.evChoose(t2.z, t2.pe.uid, 'scan'); ok(t2.hz.res.m > r0 && !E.ruinsOf(t2.z)[t2.rr.key], 'Scansione: risorse e rovina consumata');
+  let opens = 0, wins = 0, rel = 0; for (let sd = 0; sd < 60; sd++) { const t = trip(200 + sd), n0 = t.z.rel ? t.z.rel.have.length : 0; E.evChoose(t.z, t.pe.uid, 'open'); opens++; const n1 = t.z.rel ? t.z.rel.have.length : 0; if (n1 > n0) { wins++; rel++; } }
+  ok(wins > 20 && wins < 45, `Apertura: ${wins}/${opens} successi con reliquia`);
+  const t3 = trip(85); E.advance(t3.z, t3.z.t + 25 * 3600); ok(!t3.z.ev.pend.some(e => e.id === 'ruin') && E.ruinsOf(t3.z)[t3.rr.key], 'Senza risposta: ritirata automatica');
+  E.advance(t3.z, t3.z.t + 100 * 3600); ok(!t3.z.missions.length && t3.hz.fleet.n_cr === 20, 'Flotta tornata anche dopo risoluzione automatica');
+  JSON.parse(JSON.stringify(t3.z));
+}
+
+/* ---- contratti ---- */
+{
+  const x = E.newGame(91), h = x.planets[0]; h.b.bm = 12; h.b.bc = 8; h.b.bd = 8; h.b.bs = 30; h.res.m = 5e5; h.res.c = 5e5; h.res.d = 5e5; h.fleet = { n_cr: 10 };
+  ok(!x.ct, 'Contratti: assenti nei vecchi salvataggi'); E.advance(x, 10);
+  ok(x.ct && Array.isArray(x.ct.offers), 'Contratti: creati al volo');
+  E.advance(x, x.t + 5 * 86400); ok(x.ct.offers.length >= 1 && x.ct.offers.length <= 5, `Offerte generate (${x.ct.offers.length})`);
+  // contratto di consegna
+  const mkc = (type, extra) => { const c = Object.assign({ id: 900 + x.ct.seq++, type, until: x.t + 1e5, dl: 48, rew: { m: 1000, c: 500, d: 100 }, rel: false }, extra); x.ct.offers.push(c); return c; };
+  const d = mkc('deliver', { k: 'm', need: 1000, have: 0 }); ok(E.ctAccept(x, d.id).ok, 'Contratto accettato');
+  h.res.m = 5000; const m0 = h.res.m, r = E.ctDeliver(x, d.id, h.id); ok(r.ok && x.ct.active.length === 0 && x.ct.done === 1, 'Consegna completa il contratto');
+  ok(h.res.m >= m0 - 1000 + 1000 - 1, 'Ricompensa accreditata');
+  // massimo attivi
+  const ids = [1, 2, 3, 4].map(i => mkc('exp', { n: 99 }).id), acc = ids.map(i => E.ctAccept(x, i).ok); ok(acc.filter(Boolean).length === 3 && !acc[3], 'Massimo 3 contratti attivi');
+  // scadenza
+  const t0 = x.t; E.advance(x, x.t + 100 * 3600); ok(x.ct.active.length === 0 && x.ct.failed >= 3, 'Contratti scaduti rimossi');
+  // costruzione e ricerca
+  const b = mkc('build', { id2: 'bm', lvl: 13, dl: 72 }); E.ctAccept(x, b.id); h.b.bm = 13; E.advance(x, x.t + 5); ok(!x.ct.active.some(c => c.id === b.id), 'Contratto di costruzione completato dallo stato');
+  const e = mkc('exp', { n: 1 }); E.ctAccept(x, e.id); x.stats.expeditions = (x.stats.expeditions || 0) + 1; E.advance(x, x.t + 5); ok(!x.ct.active.some(c => c.id === e.id), 'Contratto spedizioni completato');
+  JSON.parse(JSON.stringify(x));
+  // generazione di tutti i tipi
+  const types = new Set(); for (let sd = 0; sd < 200; sd++) { const y = E.newGame(300 + sd); y.planets[0].b.bm = 5; y.tech.en = 2; y.outposts = E.newGame(5).outposts; E.advance(y, 5); const o = E.ctGen(y); if (o) types.add(o.type); } ok(types.size >= 5, 'Tipi di contratto generati: ' + [...types].join(','));
+}
+
+/* ---- smantellamento ---- */
+{
+  const x = E.newGame(95), h = x.planets[0]; h.b.bm = 6; h.res.m = 1e5; h.res.c = 1e5; E.advance(x, 5);
+  const i = E.dismantleInfo(x, h, 'bm'); ok(i.ok && i.cost[0] > 0, 'Smantellamento: costo basso'); const full = E.buildInfo(x, h, 'bm').cost[0]; ok(i.cost[0] < full * 0.2, 'Costo < 20% del potenziamento');
+  const m0 = h.res.m; ok(E.dismantle(x, h.id, 'bm').ok && h.b.bm === 5 && h.res.m < m0, 'Livello ridotto e costo pagato');
+  h.b.bm = 1; E.dismantle(x, h.id, 'bm'); ok(!h.b.bm, 'Livello 0: edificio rimosso'); ok(!E.dismantle(x, h.id, 'bm').ok, 'Niente da smantellare a livello 0');
+  h.b.bc = 3; E.enqueueBuild(x, h.id, 'bc'); ok(!E.dismantle(x, h.id, 'bc').ok, 'Non si smantella con potenziamento in coda');
+}
+
+/* ---- comandanti con esperienza ---- */
+{
+  const x = E.newGame(97), h = x.planets[0]; h.b.bm = 10; h.b.bs = 30; h.b.bc = 6; h.res = { m: 1e7, c: 1e7, d: 1e7 }; x.ach = { a1: 1, a2: 1, a3: 1, a4: 1, a5: 1, a6: 1 }; E.advance(x, 5);
+  h.cmd = { t: 'eng', lv: 1 }; ok(E.cmdRank(h) === 0 && E.cmdName(h).length > 3 && E.rates(x, h).m > 0, 'Vecchio comandante senza campi: grado 0, nome deterministico');
+  const r0 = E.rates(x, h).m; h.cmd.xp = 60; ok(E.cmdRank(h) === 1 && E.rates(x, h).m > r0, 'Il grado aumenta l\'effetto');
+  h.cmd.xp = 700; h.cmd.trait = 0; const r1 = E.rates(x, h).m; h.cmd.trait = 1; const r2 = E.rates(x, h).m; ok(r1 > r2, 'Specialità Metallurgo (grado 3) attiva solo se scelta');
+  h.cmd.xp = 100; h.cmd.trait = 0; const r3 = E.rates(x, h).m; h.cmd.xp = 199; ok(Math.abs(E.rates(x, h).m - r3) < 1e-6, 'Specialità non attiva prima del grado 3');
+  delete h.cmd; ok(E.cmdHire(x, h.id, 'adm', 1).ok && h.cmd.trait === 1 && h.cmd.xp === 0 && h.cmd.name, 'Assunzione con specialità e nome');
+  h.cmd = { t: 'eng', lv: 1, xp: 0, trait: 0 }; h.b.bm = 10; E.enqueueBuild(x, h.id, 'bm'); E.advance(x, x.t + 5 * 86400); ok(h.cmd.xp > 0, 'XP guadagnata completando edifici: ' + h.cmd.xp);
+  const y = E.newGame(98), hy = y.planets[0]; hy.cmd = { t: 'sci', lv: 1 }; hy.res = { m: 1e7, c: 1e7, d: 1e7 }; hy.b.bl = 5; E.advance(y, 5); E.enqueueResearch(y, hy.id, 'ten'); E.advance(y, y.t + 10 * 86400); ok((hy.cmd.xp || 0) > 0, 'XP dello scienziato dalle ricerche');
+  JSON.parse(JSON.stringify(x));
+}
+
 console.log(fail ? `\n${fail} CONTROLLI FALLITI` : '\nTutti i controlli superati');
 process.exit(fail ? 1 : 0);

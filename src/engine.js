@@ -100,7 +100,7 @@ const planetById = (st, id) => st.planets.find(p => p.id === id);
 function planetAt(st, g, s, p, moon) { return st.planets.find(x => x.g === g && x.s === s && x.p === p && !!x.moon === !!moon); }
 const moonOf = (st, pid) => st.planets.find(x => x.moon && x.parent === pid);
 const colonyCount = st => st.planets.filter(p => !p.moon).length;
-const fieldsOf = pl => pl.moon ? 1 + 3 * (pl.b.lb || 0) : pl.fields + 5 * (pl.b.bt || 0);
+const fieldsOf = pl => pl.moon ? 1 + 3 * (pl.b.lb || 0) : pl.fields + 5 * (pl.b.bt || 0) + 5 * cmdTr(pl, 'architetto');
 const usedFields = pl => sum(Object.entries(pl.b).filter(e => e[0] !== 'bt').map(e => e[1])) + pl.bq.filter(x => x.id !== 'moon' && x.id !== 'bt').length;
 const satEnergy = pl => Math.max(1, Math.floor((pl.temp + 140) / 6));
 function log(st, txt, cls) { st.log.unshift({ t: st.t, txt, cls: cls || '' }); if (st.log.length > 200) st.log.length = 200; st.ver++; }
@@ -207,8 +207,9 @@ function empireMalus(st) {
 }
 function empireFactor(st) { return 1 - empireMalus(st).net / 100; }
 function labLevel(st) { let m = 0; for (const p of st.planets) m = Math.max(m, p.b.bl || 0); return m; }
-function labPower(st) { const l = st.planets.filter(p => !p.moon).map(p => (p.b.bl || 0) * (cmdIs(p, 'sci') ? 1 + 0.25 * p.cmd.lv : 1)).sort((a, b) => b - a); return sum(l.slice(0, 1 + (st.tech.tri || 0))); }
-function capOf(pl, k) { const l = pl.b[k === 'm' ? 'sm' : k === 'c' ? 'sc' : 'sd'] || 0; return 5000 * Math.floor(2.5 * Math.exp(20 * l / 33)) * (cmdIs(pl, 'qm') ? 1 + 0.5 * pl.cmd.lv : 1); }
+function labPower(st) { const lb = 1 + relBonus(st, 'lab'); return lb * labBase(st); }
+function labBase(st) { const l = st.planets.filter(p => !p.moon).map(p => (p.b.bl || 0) * (cmdIs(p, 'sci') ? 1 + 0.25 * cmdL(p) + cmdTr(p, 'visionario') * 0.2 : 1)).sort((a, b) => b - a); return sum(l.slice(0, 1 + (st.tech.tri || 0))); }
+function capOf(pl, k) { const l = pl.b[k === 'm' ? 'sm' : k === 'c' ? 'sc' : 'sd'] || 0; return 5000 * Math.floor(2.5 * Math.exp(20 * l / 33)) * (cmdIs(pl, 'qm') ? 1 + 0.5 * cmdL(pl) + cmdTr(pl, 'avaro') * 0.25 : 1); }
 const energyUse = (id, l) => id === 'bm' || id === 'bc' ? 10 * l * Math.pow(1.1, l) : id === 'bd' ? 20 * l * Math.pow(1.1, l) : 0;
 const energyGen = (st, id, l) => id === 'bs' ? 20 * l * Math.pow(1.1, l) : id === 'bf' ? 30 * l * Math.pow(1.05 + 0.01 * (st.tech.ten || 0), l) : 0;
 const fusionDeut = l => 10 * l * Math.pow(1.1, l);
@@ -240,15 +241,16 @@ function rates(st, pl) {
   const use = { bm: energyUse('bm', em), bc: energyUse('bc', ec), bd: energyUse('bd', ed) };
   const useE = use.bm + use.bc + use.bd;
   const fusionOn = eF > 0 && pl.res.d > 1e-6;
-  const evE = evMul(st, 'energy'), evF = evMul(st, 'energyF'), sk = st.ev.act.find(a => a.id === 'strike' && a.pid === pl.id && a.until > st.t), ce = (cmdIs(pl, 'eng') ? 1 + 0.1 * pl.cmd.lv : 1) * (sk ? (cmdIs(pl, 'eng') ? 0.65 : 0.3) : 1), evP = evMul(st, 'prod');
+  const evE = evMul(st, 'energy'), evF = evMul(st, 'energyF'), sk = st.ev.act.find(a => a.id === 'strike' && a.pid === pl.id && a.until > st.t), ce = (cmdIs(pl, 'eng') ? 1 + 0.1 * cmdL(pl) : 1) * (1 + 0.08 * cmdTr(pl, 'ricco')) * (sk ? (cmdIs(pl, 'eng') ? 0.65 : 0.3) : 1), evP = evMul(st, 'prod');
   const kfx = kindFx(pl), xg = evPl(st, pl, 'geyser'), xe = evPl(st, pl, 'eruption'), xs = evPl(st, pl, 'sandstorm'), xt = evPl(st, pl, 'tide'), xm = evPl(st, pl, 'dispute_m'), xc = evPl(st, pl, 'dispute_c');
-  const pM = (xe ? 0.8 : 1) * (xs ? 1.25 : 1) * (xm ? 1.2 : 1) * (xc ? 0.9 : 1), pC = (xe ? 0.8 : 1) * (xt ? 1.5 : 1) * (xm ? 1.2 : 1) * (xc ? 0.9 : 1), pD = (xg ? 1.8 : 1) * (xm ? 1.2 : 1) * (xc ? 0.9 : 1), pE = (xe ? 1.5 : 1) * (xc ? 1.3 : 1), pSol = xs ? 0.6 : 1;
+  const rm = 1 + relBonus(st, 'm'), rc = 1 + relBonus(st, 'c'), rd = 1 + relBonus(st, 'd'), re = 1 + relBonus(st, 'e');
+  const pM = (xe ? 0.8 : 1) * (xs ? 1.25 : 1) * (xm ? 1.2 : 1) * (xc ? 0.9 : 1) * (1 + 0.1 * cmdTr(pl, 'metallurgo')), pC = (xe ? 0.8 : 1) * (xt ? 1.5 : 1) * (xm ? 1.2 : 1) * (xc ? 0.9 : 1), pD = (xg ? 1.8 : 1) * (xm ? 1.2 : 1) * (xc ? 0.9 : 1) * (1 + 0.15 * cmdTr(pl, 'chimico')), pE = (xe ? 1.5 : 1) * (xc ? 1.3 : 1) * re * (1 + 0.15 * cmdTr(pl, 'ingegnoso')), pSol = xs ? 0.6 : 1;
   const gen = { bs: energyGen(st, 'bs', es) * evE * kfx.e * pE * pSol, bf: fusionOn ? energyGen(st, 'bf', eF) * evE * evF * kfx.e * pE : 0, ss: (pl.fleet.n_ss || 0) * satEnergy(pl) * evE * evF * kfx.e * pE * pSol };
   const genE = gen.bs + gen.bf + gen.ss;
   const f = useE <= 0 ? 1 : Math.min(1, genE / useE);
-  const m = (30 + mineBase(pl, 'bm', em) * f * (1 + 0.01 * tpl)) * ef * ce * evP * kfx.m * pM;
-  const c = (15 + mineBase(pl, 'bc', ec) * f * (1 + 0.0066 * tpl)) * ef * ce * evP * kfx.c * pC;
-  const dProd = mineBase(pl, 'bd', ed) * f * ef * ce * evMul(st, 'dprod') * (1 + 0.0033 * tpl) * kfx.d * pD;
+  const m = (30 + mineBase(pl, 'bm', em) * f * (1 + 0.01 * tpl)) * ef * ce * evP * kfx.m * pM * rm;
+  const c = (15 + mineBase(pl, 'bc', ec) * f * (1 + 0.0066 * tpl)) * ef * ce * evP * kfx.c * pC * rc;
+  const dProd = mineBase(pl, 'bd', ed) * f * ef * ce * evMul(st, 'dprod') * (1 + 0.0033 * tpl) * kfx.d * pD * rd;
   const dCons = fusionOn ? fusionDeut(eF) : 0;
   return { m: m / H, c: c / H, d: (dProd - dCons) / H, ph: { m, c, d: dProd - dCons }, f, genE, useE, use, gen, fusionOn, dCons };
 }
@@ -313,6 +315,16 @@ function enqueueBuild(st, pid, id) {
   if (pl.bq.length === 1) startBuild(st, pl);
   st.ver++; return { ok: true };
 }
+function dismantleInfo(st, pl, id) {
+  const def = BLD[id], cur = pl.b[id] || 0; if (!def || id === 'moon') return { ok: false, why: 'Non smantellabile', cost: [0, 0, 0] };
+  const cost = scaleCost(def.b, def.f, cur - 1).map(x => Math.floor(x * 0.1));
+  let why = ''; if (cur < 1) why = 'Livello 0'; else if (pl.bq.some(x => x.id === id)) why = 'Ha un potenziamento in coda'; else if (!canPay(pl, cost)) why = 'Risorse insufficienti';
+  return { ok: !why, why, cost, lvl: cur - 1 };
+}
+function dismantle(st, pid, id) {
+  const pl = planetById(st, pid); if (!pl) return { ok: false, err: 'Non valido' }; const i = dismantleInfo(st, pl, id); if (!i.ok) return { ok: false, err: i.why };
+  pay(st, pl, i.cost); pl.b[id] = i.lvl; if (i.lvl <= 0) delete pl.b[id]; bump(st, 'dismantled'); log(st, `${pl.name}: ${nameOf(id)} smantellato al livello ${i.lvl}.`, 'warn'); st.ver++; return { ok: true, lvl: i.lvl };
+}
 function startBuild(st, pl) { const b = pl.bq[0]; if (!b) return; b.start = st.t; b.end = st.t + (b.id === 'moon' ? MOON.time : buildSeconds(pl, b.cost)); }
 function cancelBuild(st, pid) {
   const pl = planetById(st, pid); if (!pl || !pl.bq.length) return;
@@ -323,7 +335,7 @@ function cancelBuild(st, pid) {
 function completeBuild(st, pl) {
   const b = pl.bq.shift();
   if (b.id === 'moon') { const mo = createMoon(st, pl); log(st, `${pl.name}: è nata la ${mo.name}!`, 'ok'); }
-  else { pl.b[b.id] = b.lvl; log(st, `${pl.name}: ${nameOf(b.id)} livello ${b.lvl} completato.`, 'ok'); }
+  else { pl.b[b.id] = b.lvl; log(st, `${pl.name}: ${nameOf(b.id)} livello ${b.lvl} completato.`, 'ok'); if (cmdIs(pl, 'eng') || cmdIs(pl, 'yard')) cmdXp(st, pl, 4 + b.lvl); }
   startBuild(st, pl);
 }
 const bump = (st, k, n) => { st.stats[k] = (st.stats[k] || 0) + (n == null ? 1 : n); };
@@ -392,7 +404,7 @@ function cancelResearch(st) {
   const pl = planetById(st, q.pid) || st.planets[0]; refund(st, pl, q.cost); st.ver++;
 }
 function completeResearch(st) {
-  const q = st.rq.shift(); st.tech[q.id] = q.lvl;
+  const q = st.rq.shift(); st.tech[q.id] = q.lvl; for (const c of st.planets) if (cmdIs(c, 'sci')) cmdXp(st, c, 6 + q.lvl * 2);
   log(st, `Ricerca completata: ${nameOf(q.id)} livello ${q.lvl}.`, 'ok'); startResearch(st);
 }
 
@@ -435,7 +447,7 @@ function cancelUnit(st, pid, idx) {
 }
 function unitDone(st, pl) {
   const s = pl.sq[0], u = UNITS[s.id]; st.ver++;
-  addTo(u.kind === 'def' ? pl.def : pl.fleet, s.id, 1); bump(st, 'built');
+  addTo(u.kind === 'def' ? pl.def : pl.fleet, s.id, 1); bump(st, 'built'); if (cmdIs(pl, 'yard')) cmdXp(st, pl, 1);
   s.done++; s.us += s.ut;
   if (s.done >= s.n) { pl.sq.shift(); st.ver++; log(st, `${pl.name}: completati ${s.n} × ${u.n}.`, 'ok'); startUnit(st, pl); }
 }
@@ -491,7 +503,7 @@ function flightInfo(st, fleet, from, to, spd) {
     fuel += n * UNITS[id].fu * d / 35000 * Math.pow(spd / 100 + 1, 2);
   }
   if (!count) return { dist: d, dur: 0, fuel: 0, cap: 0, count: 0 };
-  return { dist: d, dur: (10 + 35000 / spd * Math.sqrt(d * 10 / slow)) * (evActive(st, 'ionic') ? 1.3 : 1), fuel: Math.ceil(fuel + 1), cap, count };
+  return { dist: d, dur: (10 + 35000 / spd * Math.sqrt(d * 10 / slow)) * (evActive(st, 'ionic') ? 1.3 : 1) * (1 - relBonus(st, 'fly')), fuel: Math.ceil(fuel + 1), cap, count };
 }
 const maxSlots = st => 2 + (st.tech.tcm || 0);
 const usedSlots = st => st.missions.filter(m => m.side === 'p').length;
@@ -544,16 +556,34 @@ function startBack(st, m) { m.phase = 'back'; m.tRet = st.t + m.dur; st.ver++; }
 const dropMission = (st, m) => { const i = st.missions.indexOf(m); if (i >= 0) st.missions.splice(i, 1); st.ver++; };
 
 /* ---------- spedizioni di esplorazione ---------- */
-const EXP_OUT = [['res', 28], ['none', 14], ['delay', 8], ['ships', 8], ['tech', 6], ['pirates', 14], ['hole', 2], ['trader', 6], ['intel', 6], ['fuel', 4]];
+const EXP_OUT = [['res', 28], ['none', 14], ['delay', 8], ['ships', 8], ['tech', 6], ['pirates', 14], ['hole', 2], ['trader', 6], ['intel', 6], ['fuel', 4], ['relic', 6]];
 const EXP_AMBUSH = [
   { n: 'flotta piccola', f: { n_cl: 10, n_fl: 15, n_fp: 2 } },
   { n: 'flotta media', f: { n_cp: 10, n_fl: 30, n_fp: 10, n_cr: 1 } },
   { n: 'flotta grande', f: { n_cp: 20, n_fl: 50, n_fp: 20, n_cr: 5, n_bs: 1 } }
 ];
 const expSlots = st => 1 + Math.floor((st.tech.tas || 0) / 3);
+/* ---------- rovine antiche ---------- */
+const RUIN_MAX = 3, RUIN_LIFE = 7 * 24 * H;
+function ruinsOf(st) { if (!st.ruins) st.ruins = {}; for (const k in st.ruins) if (st.ruins[k].until <= st.t) delete st.ruins[k]; return st.ruins; }
+function ruinSpawn(st) {
+  const R = ruinsOf(st), cs = st.planets.filter(p => !p.moon); if (Object.keys(R).length >= RUIN_MAX || !cs.length) return null;
+  for (let i = 0; i < 80; i++) {
+    const c = cs[(rnd(st) * cs.length) | 0], g = c.g, s = Math.max(1, Math.min(NS, c.s + Math.floor((rnd(st) - 0.5) * 30))), p = 1 + ((rnd(st) * NP) | 0), ts = tileState(st, g, s, p), k = key(g, s, p);
+    if ((ts === 'void' || (ts === 'free' && i > 40)) && !R[k]) { R[k] = { key: k, g, s, p, t0: st.t, until: st.t + RUIN_LIFE }; return R[k]; }
+  }
+  return null;
+}
+function ruinHold(st, m, pl, ru) {
+  const e = { uid: ++st.ev.uid, id: 'ruin', pid: pl.id, t: st.t, until: st.t + 24 * H, mid: m.id, key: ru.key };
+  st.ev.pend.push(e); m.phase = 'back'; m.hold = true; m.tRet = e.until + 60; st.ver++;
+  addReport(st, { kind: 'exp', ok: 'good', title: `Rovine antiche ${ru.key}`, lines: ['La spedizione ha raggiunto le rovine di una civiltà scomparsa. La flotta attende le tue istruzioni (scheda Decisioni).'] });
+  log(st, `La spedizione è arrivata alle rovine antiche ${ru.key}: serve una tua decisione.`, 'ok');
+}
 function doExpedition(st, m, pl) {
+  { const ru = ruinsOf(st)[key(m.to.g, m.to.s, m.to.p)]; if (ru && !st.ev.pend.some(x => x.id === 'ruin' && x.key === ru.key)) { bump(st, 'expeditions'); return ruinHold(st, m, pl, ru); } }
   const to = m.to, k = to.g + ':' + to.s; st.expd = st.expd || {};
-  const rec = (st.expd[k] || []).filter(t => t > st.t - 48 * H); const mul = Math.max(0.4, 1 - 0.2 * rec.length) * (1 + 0.05 * (st.tech.tas || 0)); rec.push(st.t); st.expd[k] = rec; bump(st, 'expeditions');
+  const rec = (st.expd[k] || []).filter(t => t > st.t - 48 * H); const mul = Math.max(0.4, 1 - 0.2 * rec.length) * (1 + 0.05 * (st.tech.tas || 0)) * (1 + relBonus(st, 'exp')); rec.push(st.t); st.expd[k] = rec; bump(st, 'expeditions');
   let tot = 0; for (const o of EXP_OUT) tot += o[1]; let x = rnd(st) * tot, out = 'none'; for (const o of EXP_OUT) { x -= o[1]; if (x <= 0) { out = o[0]; break; } }
   const capLeft = () => Math.max(0, capacity(m.fleet) - m.cargo.m - m.cargo.c - m.cargo.d), lines = [`Spedizione verso il sistema ${to.g}:${to.s}.`];
   if (rec.length > 1) lines.push(`Il sistema è stato esplorato ${rec.length - 1} volte di recente: i ritrovamenti sono ridotti (x${mul.toFixed(2)}).`);
@@ -594,6 +624,7 @@ function doExpedition(st, m, pl) {
     const list = Object.values(st.outposts), loc = list.filter(o => o.g === to.g), pool = loc.length ? loc : list;
     if (!pool.length) lines.push('Nulla di interessante.'); else { const o = pool[(rnd(st) * pool.length) | 0]; mapIntel(st, o, 'Spedizione'); ok = 'good'; lines.push(`Intercettati dati su un avamposto pirata in ${o.key} (livello ${o.level}): trovi la scansione nei rapporti.`); }
   }
+  else if (out === 'relic') { const r = relGive(st); ok = 'good'; lines.push(`Tra i rottami avete trovato una reliquia: ${RELIC[r.t].n} (${RAR[r.q].toLowerCase()}), +${Math.round(relVal(r) * 100)}% ${RELIC[r.t].d}. La trovi nella scheda Reliquie.`); }
   else if (out === 'fuel') { const d = Math.floor(m.fuel * (0.5 + 0.5 * rnd(st))); m.cargo.d += d; ok = 'good'; lines.push(`Avete trovato un deposito di carburante: +${d} deuterio.`); }
   addReport(st, { kind: 'exp', ok, title: `Spedizione ${to.g}:${to.s}:${to.p}`, lines });
   log(st, `Spedizione ${to.g}:${to.s}: ${lines[lines.length - 1]}`, ok === 'bad' ? 'warn' : 'ok');
@@ -604,6 +635,7 @@ function handleMission(st, m) {
   if (m.side === 'e') return handleRaid(st, m);
   const pl = planetById(st, m.from);
   if (m.phase === 'back') {
+    if (m.hold) log(st, 'Le rovine non hanno ricevuto istruzioni: la flotta rientra a mani vuote.', 'warn');
     for (const id in m.fleet) addTo(pl.fleet, id, m.fleet[id]);
     for (const k of RES) { const gain = (m.cargo[k] || 0) + (m.bounty ? m.bounty[k] || 0 : 0); pl.res[k] += gain; if (m.type === 'attack') bump(st, 'lootIn', gain); }
     dropMission(st, m);
@@ -711,14 +743,15 @@ function doAttack(st, m, o, pl) {
   const D = {}; for (const id in o.fleet) if (o.fleet[id] >= 1) D[id] = Math.floor(o.fleet[id]); for (const id in o.def) if (o.def[id] >= 1) D[id] = Math.floor(o.def[id]);
   const pb = pirateBase(o.level);
   const res = battle({ units: m.fleet, tech: playerTech(st), mul: admMul(planetById(st, m.from)) }, { units: D, tech: pb.tech }, () => rnd(st));
+  { const hp = planetById(st, m.from); if (cmdIs(hp, 'adm')) cmdXp(st, hp, 12 + o.level * 3); }
   const aLost = lost(res.a0, res.aL), dLost = lost(res.d0, res.dL); addDebris(st, o, aLost, dLost); bump(st, 'lostV', valueOf(aLost)); bump(st, 'killV', valueOf(dLost));
   const lines = [`Combattimento contro l'avamposto livello ${o.level} (${res.rounds} round).`, `Perdite tue: ${valueOf(aLost)} risorse di navi. Perdite pirata: ${valueOf(dLost)}.`];
   let ok = 'neutral';
   m.fleet = res.aL;
   if (res.winner === 'a') {
     let capLeft = capacity(m.fleet); const got = { m: 0, c: 0, d: 0 };
-    for (const k of RES) { const t = Math.min(Math.floor(o.loot[k]), capLeft); got[k] = t; capLeft -= t; }
-    m.cargo = got; const bt = (OTYPE[o.type] || OTYPE.raider).bounty; m.bounty = { m: 5000 * o.level * bt, c: 3000 * o.level * bt, d: 1000 * o.level * bt };
+    const lm = 1 + relBonus(st, 'loot'); for (const k of RES) { const t = Math.min(Math.floor(o.loot[k] * lm), capLeft); got[k] = t; capLeft -= t; }
+    m.cargo = got; const bt = (OTYPE[o.type] || OTYPE.raider).bounty; m.bounty = { m: 5000 * o.level * bt * lm, c: 3000 * o.level * bt * lm, d: 1000 * o.level * bt * lm };
     delete st.outposts[o.key]; delete st.intel[o.key]; st.cleared[o.key] = 1; st.stats.kills++; st.stats.maxKillLv = Math.max(st.stats.maxKillLv || 0, o.level); if (!(valueOf(aLost) > 0)) bump(st, 'flawless'); if (o.type === 'fortress') bump(st, 'fortKills');
     st.camp.k[o.g] = (st.camp.k[o.g] || 0) + 1;
     if (!st.camp.lib[o.g] && rnd(st) < RESPAWN_P) { st.respawn.push(st.t + (48 + rnd(st) * 72) * H); st.respawn.sort((x, y) => x - y); }
@@ -787,8 +820,8 @@ function handleRaid(st, m) {
     for (const k of (o && o.type === 'plunder' ? ['d', 'c', 'm'] : RES)) { const t = Math.min(Math.floor(pl.res[k] * (o && o.type === 'plunder' && k === 'd' ? 0.5 : 0.25)), capLeft); got[k] = t; capLeft -= t; pl.res[k] -= t; }
     m.cargo = got; ok = 'bad'; st.stats.raidsLost++; bump(st, 'lootOut', got.m + got.c + got.d);
     lines.push(`I pirati hanno saccheggiato ${got.m} metallo, ${got.c} cristallo, ${got.d} deuterio.`);
-  } else if (res.winner === 'd') { ok = 'good'; st.stats.raidsRepelled++; repelMark(st); lines.push('Raid respinto! I pirati sono stati annientati.'); }
-  else { lines.push('Esito incerto: i pirati si ritirano senza bottino.'); ok = 'good'; st.stats.raidsRepelled++; repelMark(st); }
+  } else if (res.winner === 'd') { ok = 'good'; st.stats.raidsRepelled++; repelMark(st); if (cmdIs(pl, 'adm')) cmdXp(st, pl, 10 + 2 * (m.level || 1)); lines.push('Raid respinto! I pirati sono stati annientati.'); }
+  else { lines.push('Esito incerto: i pirati si ritirano senza bottino.'); ok = 'good'; st.stats.raidsRepelled++; repelMark(st); if (cmdIs(pl, 'adm')) cmdXp(st, pl, 10 + 2 * (m.level || 1)); }
   addReport(st, { kind: 'raid', ok, title: `Raid su ${pl.name}`, lines, det: { a0: res.a0, aL: res.aL, d0: res.d0, dL: res.dL, rounds: res.rounds, who: ['Pirati', 'Tu'] } });
   log(st, ok === 'bad' ? `${pl.name} saccheggiata dai pirati.` : `Raid su ${pl.name} respinto.`, ok === 'bad' ? 'bad' : 'ok');
   if (Object.keys(m.fleet).length) startBack(st, m); else dropMission(st, m);
@@ -816,22 +849,67 @@ const CMD = {
   sci: { n: 'Scienziato', d: '+25% per livello al contributo di questo laboratorio' },
   yard: { n: 'Capocantiere', d: '-10% per livello ai tempi di costruzione di edifici, navi e difese' },
 };
-const CMD_MAX = 3;
+const CMD_MAX = 3, CMD_RANK_XP = [50, 200, 600, 1500, 4000], CMD_RANKS = ['Recluta', 'Ufficiale', 'Veterano', 'Esperto', 'Maestro', 'Leggenda'];
+const CMD_TRAITS = {
+  eng: [['metallurgo', 'Metallurgo', '+10% produzione di metallo'], ['chimico', 'Chimico', '+15% produzione di deuterio']],
+  adm: [['tattico', 'Tattico', '+10% di potenza della flotta e delle difese'], ['bastione', 'Bastione', '+20% alle difese del pianeta']],
+  qm: [['avaro', 'Avaro', '+25% di capacità dei magazzini'], ['ricco', 'Mercante', '+8% di produzione totale del pianeta']],
+  sci: [['visionario', 'Visionario', '+20% al contributo del laboratorio'], ['ingegnoso', 'Ingegnoso', '+15% di energia prodotta']],
+  yard: [['meccanico', 'Meccanico', 'altri -10% ai tempi di costruzione'], ['architetto', 'Architetto', '+5 campi sul pianeta']],
+};
+const CMD_NAMES = ['Aiko', 'Boris', 'Carla', 'Dario', 'Elena', 'Farid', 'Greta', 'Hugo', 'Ines', 'Jonas', 'Kira', 'Luca', 'Mara', 'Nico', 'Olga', 'Pavel'], CMD_SURN = ['Vega', 'Orlov', 'Ferri', 'Kade', 'Moreau', 'Tanaka', 'Rossi', 'Novak', 'Silva', 'Brandt', 'Okoye', 'Lund'];
+const cmdRank = pl => { let r = 0, x = (pl.cmd && pl.cmd.xp) || 0; for (const t of CMD_RANK_XP) if (x >= t) r++; return r; };
+const cmdL = pl => pl.cmd.lv * (1 + 0.08 * cmdRank(pl));
+const cmdTraitOf = pl => { const T = pl.cmd && CMD_TRAITS[pl.cmd.t]; return T ? T[(pl.cmd.trait || 0) % 2][0] : null; };
+const cmdTr = (pl, id) => pl && pl.cmd && cmdRank(pl) >= 3 && cmdTraitOf(pl) === id ? 1 : 0;
+const cmdName = pl => { if (pl.cmd && pl.cmd.name) return pl.cmd.name; const h = ((pl.id * 2654435761) >>> 0) + (pl.cmd ? pl.cmd.t.charCodeAt(0) * 97 : 0); return CMD_NAMES[h % CMD_NAMES.length] + ' ' + CMD_SURN[((h / 16) | 0) % CMD_SURN.length]; };
+function cmdXp(st, pl, n) { if (!pl || !pl.cmd || !(n > 0)) return; const r0 = cmdRank(pl); pl.cmd.xp = (pl.cmd.xp || 0) + n; const r1 = cmdRank(pl); if (r1 > r0) { log(st, `${cmdName(pl)} (${CMD[pl.cmd.t].n} su ${pl.name}) è ora ${CMD_RANKS[r1]}${r1 === 3 ? ': specialità ' + CMD_TRAITS[pl.cmd.t][(pl.cmd.trait || 0) % 2][1] + ' sbloccata!' : '.'}`, 'ok'); st.ver++; } }
 const cmdIs = (pl, t) => !!(pl && pl.cmd && pl.cmd.t === t);
 let EVYARD = 1;
 let EVEPI = {};
-const yardMul = pl => (cmdIs(pl, 'yard') ? 1 - 0.1 * pl.cmd.lv : 1) * EVYARD * (EVEPI[pl.id] || 1);
-function setEvGlobals(st) { EVYARD = evMul(st, 'yard'); EVEPI = {}; for (const a of st.ev.act) if (a.id === 'epidemic' && a.until > st.t) { const pl = planetById(st, a.pid); EVEPI[a.pid] = pl && (cmdIs(pl, 'sci') || (pl.b.bl || 0) >= 8) ? 1.15 : 1.3; } }
-const admMul = pl => cmdIs(pl, 'adm') ? 1 + 0.15 * pl.cmd.lv : 1;
+const yardMul = pl => (cmdIs(pl, 'yard') ? 1 - 0.1 * cmdL(pl) : 1) * (1 - 0.1 * cmdTr(pl, 'meccanico')) * EVYARD * (EVEPI[pl.id] || 1);
+function setEvGlobals(st) { EVYARD = evMul(st, 'yard') * (1 - relBonus(st, 'build')); EVEPI = {}; for (const a of st.ev.act) if (a.id === 'epidemic' && a.until > st.t) { const pl = planetById(st, a.pid); EVEPI[a.pid] = pl && (cmdIs(pl, 'sci') || (pl.b.bl || 0) >= 8) ? 1.15 : 1.3; } }
+const admMul = pl => cmdIs(pl, 'adm') ? 1 + 0.15 * cmdL(pl) + 0.1 * cmdTr(pl, 'tattico') : 1;
+/* ---------- reliquie ---------- */
+const RELIC = {
+  r1: { n: 'Pepita vivente', k: 'm', d: 'produzione di metallo', v: [0.05, 0.08, 0.12] },
+  r2: { n: 'Lente stellare', k: 'c', d: 'produzione di cristallo', v: [0.05, 0.08, 0.12] },
+  r3: { n: 'Fiasco criogenico', k: 'd', d: 'produzione di deuterio', v: [0.05, 0.08, 0.12] },
+  r4: { n: 'Cuore di reattore', k: 'e', d: 'energia prodotta', v: [0.05, 0.08, 0.12] },
+  r5: { n: 'Astrolabio d\'ottone', k: 'fly', d: 'minor tempo di volo di tutte le flotte', v: [0.05, 0.08, 0.12] },
+  r6: { n: 'Archivio quantistico', k: 'lab', d: 'potenza dei laboratori', v: [0.05, 0.08, 0.12] },
+  r7: { n: 'Martello cosmico', k: 'build', d: 'minor tempo di costruzione (edifici e cantiere)', v: [0.05, 0.08, 0.12] },
+  r8: { n: 'Scudo fantasma', k: 'def', d: 'forza delle difese e delle flotte che difendono', v: [0.05, 0.08, 0.12] },
+  r9: { n: 'Bussola pirata', k: 'loot', d: 'bottino degli attacchi agli avamposti', v: [0.08, 0.12, 0.2] },
+  r10: { n: 'Sigillo mercantile', k: 'fee', d: 'punti di commissione in meno al mercato', v: [0.02, 0.03, 0.05] },
+  r11: { n: 'Mappa dei vuoti', k: 'exp', d: 'ritrovamenti nelle spedizioni', v: [0.08, 0.12, 0.2] }
+};
+const RAR = ['Comune', 'Rara', 'Leggendaria'];
+const relSt = st => st.rel || (st.rel = { seq: 0, have: [], eq: [] });
+const relSlots = st => 2 + Math.floor(Object.keys(st.ach || {}).length / 20);
+const relVal = r => RELIC[r.t].v[r.q];
+function relBonus(st, key) { if (!st.rel) return 0; let b = 0; for (const id of st.rel.eq) { const r = st.rel.have.find(x => x.id === id); if (r && RELIC[r.t].k === key) b += relVal(r); } return b; }
+function relGive(st, force) {
+  const R = relSt(st), ts = Object.keys(RELIC), x = rnd(st), q = force != null ? force : x < 0.6 ? 0 : x < 0.9 ? 1 : 2, t = ts[(rnd(st) * ts.length) | 0];
+  const r = { id: ++R.seq, t, q }; R.have.push(r); bump(st, 'relics'); return r;
+}
+function relEquip(st, id) {
+  const R = relSt(st), r = R.have.find(x => x.id === id); if (!r) return { ok: false, err: 'Reliquia non trovata' };
+  if (R.eq.includes(id)) return { ok: true };
+  if (R.eq.length >= relSlots(st)) return { ok: false, err: 'Slot esauriti (' + relSlots(st) + '): rimuovi una reliquia' };
+  if (R.eq.some(e => R.have.find(x => x.id === e).t === r.t)) return { ok: false, err: 'Hai già equipaggiato una reliquia dello stesso tipo' };
+  R.eq.push(id); setEvGlobals(st); st.ver++; return { ok: true };
+}
+function relUnequip(st, id) { const R = relSt(st); R.eq = R.eq.filter(e => e !== id); setEvGlobals(st); st.ver++; return { ok: true }; }
 const cmdSlots = st => 1 + Math.floor(Object.keys(st.ach || {}).length / 6);
 const cmdCount = st => st.planets.filter(p => !p.moon && p.cmd).length;
 const cmdCost = (st, lv) => [100000, 50000, 25000].map(x => x * Math.pow(4, lv - 1) * (1 + 0.25 * Math.max(0, cmdCount(st) - (lv > 1 ? 1 : 0))));
-function cmdHire(st, pid, type) {
+function cmdHire(st, pid, type, trait) {
   const pl = planetById(st, pid); if (!pl || pl.moon || !CMD[type]) return { ok: false, err: 'Non valido' };
   if (pl.cmd) return { ok: false, err: 'Comandante già assegnato' };
   if (cmdCount(st) >= cmdSlots(st)) return { ok: false, err: 'Nessuno slot libero: sblocca altri achievement' };
   const c = cmdCost(st, 1); if (!canPay(pl, c)) return { ok: false, err: 'Risorse insufficienti' };
-  RES.forEach((k, i) => pl.res[k] -= c[i]); pl.cmd = { t: type, lv: 1 }; log(st, `${CMD[type].n} assunto su ${pl.name}.`, 'ok'); st.ver++; return { ok: true };
+  RES.forEach((k, i) => pl.res[k] -= c[i]); pl.cmd = { t: type, lv: 1, xp: 0, trait: trait ? 1 : 0, name: cmdName({ id: pl.id, cmd: { t: type } }) }; log(st, `${CMD[type].n} ${pl.cmd.name} assunto su ${pl.name}.`, 'ok'); st.ver++; return { ok: true };
 }
 function cmdPromote(st, pid) {
   const pl = planetById(st, pid); if (!pl || !pl.cmd) return { ok: false, err: 'Nessun comandante' };
@@ -875,6 +953,8 @@ const EVT = {
   dispute: { n: 'Disputa tra coloni', w: 0.9, choice: true, d: 'Minatori e civili litigano su una colonia.' },
   mercenary: { n: 'Flotta mercenaria', w: 0.8, choice: true, d: 'Una flotta si offre a noleggio per 24 ore.' },
   cartographer: { n: 'Cartografo errante', w: 0.8, choice: true, d: 'Un cartografo vende la posizione di un avamposto.' },
+  ruinsig: { n: 'Rovine antiche individuate', w: 1.1, d: 'Una rovina antica compare sulla mappa: mandaci una spedizione.' },
+  ruin: { n: 'Rovine antiche', w: 0, choice: true, d: 'La tua flotta è arrivata a una rovina antica.' },
   clandestine: { n: 'Ricerca clandestina', w: 0.8, choice: true, d: 'Un laboratorio offre un esperimento rischioso.' },
   dispute_m: { n: 'Minatori favoriti', w: 0, dur: 12, d: 'Produzione +20% su una colonia.' },
   dispute_c: { n: 'Civili favoriti', w: 0, dur: 24, d: 'Energia +30% ma produzione -10% su una colonia.' },
@@ -900,6 +980,7 @@ function runEvent(st) {
   if (id === 'discovery' && !st.rq.length) id = 'asteroid';
   if (id === 'researcher' && !st.rq.length) id = 'distress';
   if (EVT[id].choice && st.ev.pend.length >= 3) id = 'subsidy';
+  if (id === 'ruinsig' && Object.keys(ruinsOf(st)).length >= RUIN_MAX) id = 'asteroid';
   if (id === 'ambush' && !Object.keys(st.outposts).length) id = 'wreck';
   if (id === 'cartographer' && !Object.keys(st.outposts).length) id = 'distress';
   if (id === 'clandestine' && !Object.keys(st.tech).some(k => st.tech[k] > 0 && TECH[k] && !(TECH[k].max && st.tech[k] >= TECH[k].max))) id = 'distress';
@@ -921,7 +1002,8 @@ function runEvent(st) {
     const gain = id === 'asteroid' ? { m: Math.max(5000, r.ph.m * base), c: Math.max(2500, r.ph.c * base * 0.6), d: 0 } : { m: 0, c: Math.max(4000, r.ph.c * base), d: Math.max(2000, r.ph.d * base * 0.8) };
     for (const k of RES) { const g = Math.max(0, Math.min(Math.floor(gain[k]), capOf(pl, k) - pl.res[k])); gain[k] = g; pl.res[k] += g; }
     txt = gain.m + gain.c + gain.d < 1 ? `${e.n} su ${pl.name}, ma i magazzini sono pieni.` : `${e.n} su ${pl.name}: +${Math.floor(gain.m)} metallo, +${Math.floor(gain.c)} cristallo, +${Math.floor(gain.d)} deuterio.`;
-  } else if (id === 'discovery') { const q = st.rq[0]; q.end = st.t + (q.end - st.t) * 0.75; txt = `${e.n}: ${nameOf(q.id)} termina prima.`; }
+  } else if (id === 'ruinsig') { const ru = ruinSpawn(st); txt = ru ? `${e.n} in ${ru.key}: invia una spedizione per esplorarle (restano visibili 7 giorni).` : `${e.n}, ma i segnali sono troppo deboli.`; }
+  else if (id === 'discovery') { const q = st.rq[0]; q.end = st.t + (q.end - st.t) * 0.75; txt = `${e.n}: ${nameOf(q.id)} termina prima.`; }
   else if (id === 'ambush') {
     const list = Object.values(st.outposts).filter(o => cs.some(c => c.g === o.g && Math.abs(o.s - c.s) <= reachOf(o)));
     for (let i = 0; i < Math.min(2, list.length); i++) { const o = list.splice((rnd(st) * list.length) | 0, 1)[0]; o.nextRaid = Math.min(o.nextRaid, st.t + (2 + rnd(st) * 4) * H); }
@@ -932,7 +1014,7 @@ function runEvent(st) {
 }
 
 /* ---------- eventi con scelta ---------- */
-const CHOICE_DEF = { distress: 'no', suspect: 'no', researcher: 'no', smuggler: 'no', tax: 'refuse', deserter: 'hand', anomaly: 'no', dispute: 'civil', mercenary: 'no', cartographer: 'no', clandestine: 'no' };
+const CHOICE_DEF = { distress: 'no', suspect: 'no', researcher: 'no', smuggler: 'no', tax: 'refuse', deserter: 'hand', anomaly: 'no', dispute: 'civil', mercenary: 'no', cartographer: 'no', clandestine: 'no', ruin: 'leave' };
 const hmax = (v, lo) => Math.max(lo, Math.floor(v));
 function mkChoice(st, id, pl) {
   const r = pl._r || rates(st, pl), ph = r.ph, en = { uid: ++st.ev.uid, id, pid: pl.id, t: st.t, until: st.t + 24 * H };
@@ -979,6 +1061,10 @@ function rushRaids(st, n, lo, span) {
   return Math.min(n, list.length + n);
 }
 const fmtR = o => [o.m ? `${o.m} metallo` : '', o.c ? `${o.c} cristallo` : '', o.d ? `${o.d} deuterio` : ''].filter(Boolean).join(', ');
+function ruinPrize(st, pl) {
+  const ph = (pl._r || rates(st, pl)).ph;
+  return { big: { m: hmax(ph.m * 24, 30000), c: hmax(ph.c * 20, 20000), d: hmax(ph.d * 14, 8000) }, small: { m: hmax(ph.m * 6, 6000), c: hmax(ph.c * 5, 4000), d: hmax(ph.d * 3, 1500) } };
+}
 function choiceView(st, e) {
   const pl = planetById(st, e.pid) || st.planets[0], can = c => canPay(pl, [c.m || 0, c.c || 0, c.d || 0]), N = EVT[e.id].n;
   const o = (k, label, ok) => ({ k, label, ok: ok !== false });
@@ -993,6 +1079,7 @@ function choiceView(st, e) {
     case 'dispute': return { title: N, text: `Su ${pl.name} i minatori chiedono turni più lunghi e i civili più energia per le abitazioni. Se dai ragione ai minatori (${e.cost} cristallo) la produzione sale del 20% per 12 ore. Se dai ragione ai civili (gratis) l'energia sale del 30% per 24 ore ma la produzione cala del 10%.`, opts: [o('miners', `Minatori (-${e.cost} cristallo)`, can({ c: e.cost })), o('civil', 'Civili (gratis)')] };
     case 'mercenary': return { title: N, text: `Una compagnia di ventura noleggia ${e.n} × ${UNITS[e.unit].n} per 24 ore su ${pl.name}, al prezzo di ${fmtR({ m: e.cost[0], c: e.cost[1], d: e.cost[2] })}. Alla scadenza le navi se ne vanno: se non le usi, perdi il pagamento. Ciò che conquisti con loro resta tuo.`, opts: [o('hire', 'Noleggia', can({ m: e.cost[0], c: e.cost[1], d: e.cost[2] })), o('no', 'Rifiuta')] };
     case 'cartographer': { const o2 = e.key && st.outposts[e.key]; return { title: N, text: `Un cartografo vende le coordinate di un avamposto pirata e una mappa completa di flotte e difese per ${fmtR(e.cost)}. Il bersaglio è nel settore ${e.key || '—'}.`, opts: [o('pay', `Compra (${fmtR(e.cost)})`, can(e.cost) && !!o2), o('no', 'Rifiuta')] }; }
+    case 'ruin': { const q = ruinPrize(st, pl); return { title: N, text: `La flotta è arrivata alle rovine ${e.key}: strutture di una civiltà scomparsa. Aprire il sigillo centrale può dare una reliquia rara e ${fmtR(q.big)} (55%), ma può far crollare tutto (45%) e costare un quarto delle navi. Una scansione prudente rende ${fmtR(q.small)} e il 20% di trovare una reliquia. Se te ne vai, le rovine restano ancora un po' sulla mappa.`, opts: [o('open', 'Apri il sigillo'), o('scan', 'Scansione prudente'), o('leave', 'Ritirati')] }; }
     case 'clandestine': return { title: N, text: `Un team di ${pl.name} propone un esperimento su ${e.tech ? nameOf(e.tech) : 'una tecnologia'}. Se riesce (50%) la tecnologia sale di un livello gratis. Se fallisce perdi il 15% delle risorse e la colonia si ferma al 30% per 12 ore. In alternativa raccogli solo i dati sicuri: ${fmtR(e.safe)}.`, opts: [o('risk', 'Tenta l\'esperimento', !!e.tech), o('safe', 'Solo i dati sicuri'), o('no', 'Vieta')] };
   }
   return { title: N, text: '', opts: [] };
@@ -1030,6 +1117,20 @@ function evChoose(st, uid, k, auto) {
     const o2 = e.key && st.outposts[e.key];
     if (k === 'pay' && o2) { good = true; take(e.cost); mapIntel(st, o2, 'Cartografo'); msg += `Mappa ricevuta: avamposto ${o2.key} (livello ${o2.level}).`; } else msg += 'Hai rifiutato la mappa.';
   }
+  else if (e.id === 'ruin') {
+    const m = st.missions.find(x => x.id === e.mid), q = ruinPrize(st, pl), R = ruinsOf(st);
+    const relMsg = r => ` Reliquia trovata: ${RELIC[r.t].n} (${RAR[r.q].toLowerCase()}).`;
+    if (k === 'open') {
+      if (rnd(st) < 0.55) { good = true; const r = relGive(st, rnd(st) < 0.5 ? 1 : 2); msg += `Il sigillo si apre: ${fmtR(give(q.big))}.` + relMsg(r); bump(st, 'ruinsDone'); delete R[e.key]; }
+      else {
+        let lostN = 0; if (m) for (const id of Object.keys(m.fleet)) { if (id === 'n_col') continue; const n = Math.floor(m.fleet[id] * 0.25); if (n > 0) { m.fleet[id] -= n; lostN += n; } }
+        msg += `Le rovine crollano: ${lostN} navi perdute.`; delete R[e.key];
+      }
+    } else if (k === 'scan') {
+      good = true; msg += `Scansione completata: ${fmtR(give(q.small))}.`; if (rnd(st) < 0.2) msg += relMsg(relGive(st, 0)); bump(st, 'ruinsDone'); delete R[e.key];
+    } else msg += 'Ti ritiri dalle rovine, che restano sulla mappa finché non scadono.';
+    if (m) { delete m.hold; m.phase = 'back'; m.tRet = st.t + m.dur; }
+  }
   else if (e.id === 'clandestine') {
     if (k === 'risk' && e.tech) {
       if (rnd(st) < 0.5) { good = true; st.tech[e.tech] = (st.tech[e.tech] || 0) + 1; msg += `Esperimento riuscito: ${nameOf(e.tech)} sale al livello ${st.tech[e.tech]}.`; }
@@ -1044,9 +1145,24 @@ function evChoose(st, uid, k, auto) {
 
 /* ------------------------------ mercante ------------------------------ */
 const PRICE = { m: 1, c: 1.6, d: 3 };
-const tradeFee = st => evActive(st, 'merchant') ? 0.05 : 0.2;
+const tradeFee = st => Math.max(0.02, (evActive(st, 'merchant') ? 0.05 : 0.2) - relBonus(st, 'fee'));
 const goldMul = (st, give, get) => evActive(st, 'goldrush') ? (give === 'm' && get !== 'm' ? 1.25 : get === 'm' && give !== 'm' ? 0.75 : 1) : 1;
-const tradeQuote = (st, give, get, amt) => Math.floor(amt * PRICE[give] / PRICE[get] * (1 - tradeFee(st)) * goldMul(st, give, get));
+/* mercato dinamico: i prezzi di cristallo e deuterio oscillano attorno al valore base (st.mk, creato al volo nei vecchi salvataggi) */
+const MK_STEP = 6 * 3600;
+function mkInit(st) { st.mk = { c: 1, d: 1, next: st.t + MK_STEP, h: [{ t: st.t, c: 1, d: 1 }], news: null }; }
+const mkMul = (st, k) => (st.mk && st.mk[k]) || 1;
+const priceOf = (st, k) => PRICE[k] * mkMul(st, k);
+function mkStep(st) {
+  const M = st.mk; let news = null;
+  for (const k of ['c', 'd']) {
+    let x = M[k]; x += (1 - x) * 0.18 + (rnd(st) - 0.5) * 0.16;
+    if (rnd(st) < 0.07) { const up = rnd(st) < 0.5; x *= up ? 1.3 : 0.75; news = `${up ? 'Domanda alle stelle' : 'Eccesso di offerta'}: ${RN[k].toLowerCase()} ${up ? 'rincara' : 'crolla'} sul mercato.`; }
+    M[k] = Math.max(0.6, Math.min(1.7, x));
+  }
+  M.h.push({ t: M.next, c: M.c, d: M.d }); if (M.h.length > 80) M.h.shift(); M.next += MK_STEP;
+  if (news) { M.news = { t: st.t, txt: news }; log(st, news, 'ok'); }
+}
+const tradeQuote = (st, give, get, amt) => Math.floor(amt * priceOf(st, give) / priceOf(st, get) * (1 - tradeFee(st)) * goldMul(st, give, get));
 function trade(st, pid, give, get, amt) {
   const pl = planetById(st, pid); amt = Math.floor(amt);
   if (!pl || pl.moon || give === get || !PRICE[give] || !PRICE[get] || !(amt > 0)) return { ok: false, err: 'Scambio non valido' };
@@ -1090,7 +1206,7 @@ function systemInfo(st, g, s) {
   const unlocked = (st.tech.tds || 0) >= 1;
   return { total, own, full: total > 0 && own === total, unlocked, active: unlocked && total > 0 && own === total };
 }
-const defenseMul = (st, pl) => ((pl && systemInfo(st, pl.g, pl.s).active) ? 2 : 1) * admMul(pl);
+const defenseMul = (st, pl) => ((pl && systemInfo(st, pl.g, pl.s).active) ? 2 : 1) * admMul(pl) * (1 + 0.2 * cmdTr(pl, 'bastione')) * (1 + relBonus(st, 'def'));
 /* ------------------------------ achievement ------------------------------ */
 const sx = (st, k) => st.stats[k] || 0, maxB = (st, id) => Math.max(0, ...st.planets.map(p => p.b[id] || 0)), T = (st, id) => st.tech[id] || 0;
 const shipsOf = (st, ids) => st.planets.reduce((a, p) => a + ids.reduce((b, i) => b + (p.fleet[i] || 0), 0), 0);
@@ -1224,6 +1340,8 @@ function process(st) {
     while (st.rq[0] && st.rq[0].end <= t) { completeResearch(st); again = true; }
     const due = st.missions.filter(m => (m.phase === 'out' ? m.tArr : m.tRet) <= t).sort((a, b) => (a.phase === 'out' ? a.tArr : a.tRet) - (b.phase === 'out' ? b.tArr : b.tRet));
     for (const m of due) { if (st.missions.indexOf(m) < 0) continue; handleMission(st, m); again = true; }
+    while (st.mk && st.mk.next <= t) mkStep(st);
+    if (st.ct) { ctStep(st); ctCheck(st); }
     if (st.routes) for (const r of st.routes) if (r.on && r.next <= t) { r.next = st.t + r.every * 3600; routeRun(st, r); again = true; }
     for (const k of Object.keys(st.outposts)) {
       const o = st.outposts[k]; if (!o) continue;
@@ -1277,11 +1395,77 @@ function routeRun(st, r) {
   amt.d = Math.max(0, Math.min(amt.d, Math.floor(src.res.d - fuel))); total = amt.m + amt.c + amt.d;
   if (total < Math.max(1, r.min)) return fail(`Carico troppo piccolo dopo il carburante (${total})`);
   const res = sendFleet(st, src.id, fleet, to, 'transport', 100, amt); if (!res.ok) return fail(res.err);
+  if (cmdIs(src, 'qm')) cmdXp(st, src, 3);
   r.trips++; r.fuel += fuel; for (const k of RES) r.moved[k] += amt[k]; bump(st, 'routeTrips');
   r.last = { t: st.t, ok: true, text: `${Object.keys(fleet).map(i => fleet[i] + ' × ' + UNITS[i].n).join(', ')} con ${[['m', 'metallo'], ['c', 'cristallo'], ['d', 'deuterio']].filter(x => amt[x[0]] > 0).map(x => amt[x[0]] + ' ' + x[1]).join(', ')} (carburante ${Math.round(fuel)} deuterio)` };
   return { ok: true, amt, fuel };
 }
+
+/* ---------- bacheca dei contratti ---------- */
+const CT_ACTIVE = 3, CT_OPEN = 5, CT_GAP = 12 * H, CT_OFFER_LIFE = 48 * H;
+function ctInit(st) { st.ct = { seq: 0, next: st.t + 2 * H, offers: [], active: [], done: 0, failed: 0 }; }
+function empireValue(st) { let v = 0; for (const c of st.planets) { if (c.moon) continue; const ph = (c._r || rates(st, c)).ph; v += ph.m + 1.6 * ph.c + 3 * ph.d; } return Math.max(800, v); }
+const ctRew = V => ({ m: Math.floor(V * 0.5), c: Math.floor(V * 0.3 / 1.6), d: Math.floor(V * 0.2 / 3) });
+function ctGen(st) {
+  const C = st.ct, ev = empireValue(st), cs = st.planets.filter(p => !p.moon), outs = Object.values(st.outposts);
+  const ts = Object.keys(TECH).filter(k => !(TECH[k].max && (st.tech[k] || 0) >= TECH[k].max) && (st.tech[k] || 0) > 0);
+  const types = [['deliver', 3], ['build', 3], ['exp', 2]]; if (outs.length) types.push(['kill', 2], ['repel', 2]); if (ts.length) types.push(['research', 2]);
+  const taken = new Set(C.offers.concat(C.active).map(c => c.type + (c.key || c.id2 || c.k || '')));
+  let tot = 0; for (const t of types) tot += t[1]; let x = rnd(st) * tot, type = 'deliver'; for (const t of types) { x -= t[1]; if (x <= 0) { type = t[0]; break; } }
+  const o = { id: ++C.seq, type, until: st.t + CT_OFFER_LIFE }; let V = 0;
+  if (type === 'deliver') { o.k = RES[(rnd(st) * 3) | 0]; const unit = o.k === 'm' ? 1 : o.k === 'c' ? 1.6 : 3; o.need = Math.floor(Math.max(o.k === 'm' ? 20000 : o.k === 'c' ? 10000 : 4000, ev * 12 / unit) / 100) * 100; o.have = 0; o.dl = 48; V = o.need * unit * 1.5; }
+  else if (type === 'kill') { const t = outs[(rnd(st) * outs.length) | 0]; o.key = t.key; o.lv = t.level; o.dl = 96; V = ev * (12 + 3 * t.level); }
+  else if (type === 'repel') { o.n = 2 + ((rnd(st) * 2) | 0); o.dl = 72; V = ev * (8 + 4 * o.n); }
+  else if (type === 'build') { const ids = Object.keys(BLD); o.id2 = ids[(rnd(st) * ids.length) | 0]; const cur = Math.max(...cs.map(c => c.b[o.id2] || 0)); o.lvl = cur + 2; o.dl = 72; V = ev * 9; }
+  else if (type === 'research') { o.id2 = ts[(rnd(st) * ts.length) | 0]; o.lvl = (st.tech[o.id2] || 0) + 1; o.dl = 96; V = ev * 11; }
+  else { o.n = 2; o.dl = 72; V = ev * 10; }
+  if (C.offers.concat(C.active).some(c => c.type === type && c.key && c.key === o.key)) return null;
+  V *= 0.9 + 0.3 * rnd(st); o.rew = ctRew(V); o.rel = (type === 'kill' || type === 'research') && rnd(st) < 0.2; return o;
+}
+function ctStep(st) {
+  const C = st.ct; C.offers = C.offers.filter(o => o.until > st.t);
+  while (C.next <= st.t) {
+    C.next += CT_GAP; if (C.offers.length < CT_OPEN) { const o = ctGen(st); if (o) { o.until = C.next - CT_GAP + CT_OFFER_LIFE; C.offers.push(o); } }
+  }
+}
+function ctProg(st, c) {
+  const cs = st.planets.filter(p => !p.moon);
+  switch (c.type) {
+    case 'deliver': return { have: c.have, need: c.need, txt: `Consegna ${fmt0(c.need)} ${RN[c.k].toLowerCase()} (${fmt0(c.have)} consegnati)` };
+    case 'kill': { const gone = !st.outposts[c.key]; return { have: gone ? 1 : 0, need: 1, txt: `Distruggi l'avamposto pirata ${c.key} (livello ${c.lv})` }; }
+    case 'repel': { const h = Math.min(c.n, (st.stats.raidsRepelled || 0) - c.base); return { have: h, need: c.n, txt: `Respingi ${c.n} raid pirata` }; }
+    case 'build': { const h = Math.max(...cs.map(p => p.b[c.id2] || 0)); return { have: Math.min(h, c.lvl), need: c.lvl, txt: `Porta ${nameOf(c.id2)} al livello ${c.lvl} su una colonia` }; }
+    case 'research': { const h = st.tech[c.id2] || 0; return { have: Math.min(h, c.lvl), need: c.lvl, txt: `Ricerca ${nameOf(c.id2)} fino al livello ${c.lvl}` }; }
+    default: { const h = Math.min(c.n, (st.stats.expeditions || 0) - c.base); return { have: h, need: c.n, txt: `Completa ${c.n} spedizioni di esplorazione` }; }
+  }
+}
+const fmt0 = v => Math.floor(v).toLocaleString('it-IT');
+function ctCheck(st) {
+  const C = st.ct; if (!C) return; let ch = false;
+  for (const c of C.active.slice()) {
+    const pr = ctProg(st, c), done = c.type === 'kill' ? pr.have >= 1 : pr.have >= pr.need;
+    if (done) {
+      const pl = st.planets[0], got = {}; for (const k of RES) { const a = Math.max(0, Math.min(c.rew[k], capOf(pl, k) - pl.res[k])); pl.res[k] += a; got[k] = a; }
+      let extra = ''; if (c.rel) { const r = relGive(st, 1); extra = ` Reliquia: ${RELIC[r.t].n}.`; }
+      C.active.splice(C.active.indexOf(c), 1); C.done++; bump(st, 'contracts'); log(st, `Contratto completato: ${pr.txt}. Ricompensa ${fmtR(got)}.${extra}`, 'ok'); ch = true;
+    } else if (c.due <= st.t) { C.active.splice(C.active.indexOf(c), 1); C.failed++; log(st, `Contratto scaduto: ${pr.txt}.`, 'warn'); ch = true; }
+  }
+  if (ch) st.ver++;
+}
+function ctAccept(st, id) {
+  const C = st.ct; if (!C) return { ok: false, err: 'Nessun contratto' }; const i = C.offers.findIndex(o => o.id === id); if (i < 0) return { ok: false, err: 'Offerta scaduta' };
+  if (C.active.length >= CT_ACTIVE) return { ok: false, err: `Hai già ${CT_ACTIVE} contratti attivi` };
+  const c = C.offers.splice(i, 1)[0]; c.due = st.t + c.dl * H; c.base = c.type === 'repel' ? (st.stats.raidsRepelled || 0) : c.type === 'exp' ? (st.stats.expeditions || 0) : 0; C.active.push(c); st.ver++; return { ok: true };
+}
+function ctAbandon(st, id) { const C = st.ct; if (!C) return { ok: false }; const i = C.active.findIndex(o => o.id === id); if (i < 0) return { ok: false, err: 'Contratto non trovato' }; C.active.splice(i, 1); C.failed++; st.ver++; return { ok: true }; }
+function ctDeliver(st, id, pid) {
+  const C = st.ct, c = C && C.active.find(o => o.id === id), pl = planetById(st, pid); if (!c || c.type !== 'deliver' || !pl) return { ok: false, err: 'Consegna non possibile' };
+  const a = Math.floor(Math.min(c.need - c.have, pl.res[c.k])); if (a < 1) return { ok: false, err: 'Nessuna risorsa da consegnare su questo pianeta' };
+  pl.res[c.k] -= a; c.have += a; st.ver++; ctCheck(st); return { ok: true, n: a };
+}
 function advance(st, target) {
+  if (!st.mk) mkInit(st);
+  if (!st.ct) ctInit(st);
   let guard = 0; if (st.ev) setEvGlobals(st);
   while (st.t < target - 1e-9 && guard++ < 5e6) {
     let nt = target;
@@ -1297,6 +1481,8 @@ function advance(st, target) {
     for (const e of st.respawn) if (e < nt) nt = e;
     if (st.ev.next < nt) nt = st.ev.next; for (const a of st.ev.act) if (a.until < nt) nt = a.until; for (const e of st.ev.pend) if (e.until < nt) nt = e.until; if (st.hnext < nt) nt = st.hnext;
     if (st.routes) for (const r of st.routes) if (r.on && r.next < nt) nt = r.next;
+    if (st.mk.next < nt) nt = st.mk.next;
+    if (st.ct) { if (st.ct.next < nt) nt = st.ct.next; for (const c of st.ct.active) if (c.due < nt) nt = c.due; }
     if (nt < st.t) nt = st.t;
     const dt = nt - st.t;
     if (dt > 0) for (const pl of st.planets) integrate(pl, dt);
@@ -1324,7 +1510,7 @@ function empireTotals(st) {
 
 const api = {
   H, NG, NS, NP, RES, RN, BLD, TECH, SHIP, DEF, UNITS, SHIP_IDS, DEF_IDS, nameOf, newGame, advance, worldAt, tileState, dist, key,
-  planetById, planetAt, moonOf, routeAdd, routeSet, routeDel, routeRun, ROUTE_MAX, expSlots, empireMalus, EXP_OUT, EXP_AMBUSH, createMoon, PHALANX_COST, jgCooldown, phalanxRange, KINDFX, kindFx, MOONFX, moonType, phalanxCost, colonyCount, fieldsOf, usedFields, TUNE, CMD, CMD_MAX, cmdSlots, cmdCount, cmdCost, cmdHire, cmdPromote, cmdDismiss, EVT, CHOICE_DEF, mkChoice, choiceView, evChoose, evActive, runEvent, PRICE, tradeFee, tradeQuote, trade, campInfo, campCheck, finalScore, sampleHist, RESPAWN_P, satEnergy, labPower, SAT, SAT_IDS, YARD_IDS, MOON, MOON_B, MOON_ONLY, DRIVE_BONUS, PHALANX_COST, buildAllowed, moonInfo, buildMoon, phalanxScan, phalanxRange, jumpFleet, jgCooldown, rates, energyInfo, solarNeeded, energyUse, energyGen, fusionDeut, capOf, empireFactor, labLevel, buildInfo, enqueueBuild, cancelBuild, systemInfo, defenseMul, ACH, ACH_RANKS, ACH_REWARD, achReward, achClaim, achStatus, achCheck, massBuild, massBuildTo, massUnit, OTYPE, baseOf, researchInfo, enqueueResearch, cancelResearch,
+  planetById, planetAt, moonOf, RELIC, RAR, CMD_TRAITS, CMD_RANKS, CMD_RANK_XP, cmdRank, cmdL, cmdName, cmdTraitOf, cmdXp, dismantleInfo, dismantle, ctProg, ctAccept, ctAbandon, ctDeliver, ctGen, ctStep, ctCheck, CT_ACTIVE, ruinsOf, ruinSpawn, RUIN_MAX, relSt, relSlots, relVal, relBonus, relGive, relEquip, relUnequip, priceOf, mkMul, routeAdd, routeSet, routeDel, routeRun, ROUTE_MAX, expSlots, empireMalus, EXP_OUT, EXP_AMBUSH, createMoon, PHALANX_COST, jgCooldown, phalanxRange, KINDFX, kindFx, MOONFX, moonType, phalanxCost, colonyCount, fieldsOf, usedFields, TUNE, CMD, CMD_MAX, cmdSlots, cmdCount, cmdCost, cmdHire, cmdPromote, cmdDismiss, EVT, CHOICE_DEF, mkChoice, choiceView, evChoose, evActive, runEvent, PRICE, tradeFee, tradeQuote, trade, campInfo, campCheck, finalScore, sampleHist, RESPAWN_P, satEnergy, labPower, SAT, SAT_IDS, YARD_IDS, MOON, MOON_B, MOON_ONLY, DRIVE_BONUS, PHALANX_COST, buildAllowed, moonInfo, buildMoon, phalanxScan, phalanxRange, jumpFleet, jgCooldown, rates, energyInfo, solarNeeded, energyUse, energyGen, fusionDeut, capOf, empireFactor, labLevel, buildInfo, enqueueBuild, cancelBuild, systemInfo, defenseMul, ACH, ACH_RANKS, ACH_REWARD, achReward, achClaim, achStatus, achCheck, massBuild, massBuildTo, massUnit, OTYPE, baseOf, researchInfo, enqueueResearch, cancelResearch,
   unitInfo, unitCost, maxAffordable, enqueueUnit, cancelUnit, flightInfo, sendFleet, recall, maxSlots, usedSlots, shipSpeed, capacity,
   pirateBase, pirateCap, reachOf, threats, empireTotals, score, reqList, battle, canPay, valueOf,
 };

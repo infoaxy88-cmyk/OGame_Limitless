@@ -5,7 +5,7 @@ const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || d
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const KIND = { terra: 'Terrestre', ocean: 'Oceanico', desert: 'Desertico', lava: 'Vulcanico', ice: 'Ghiacciato', gas: 'Gassoso', moon: 'Luna' };
 const TYPES = { attack: 'Attacco', spy: 'Spionaggio', colonize: 'Colonizzazione', transport: 'Trasporto', deploy: 'Schieramento', recycle: 'Riciclaggio', expedition: 'Spedizione' };
-const TABS = [['over', 'Panoramica'], ['build', 'Edifici'], ['res', 'Ricerca'], ['yard', 'Cantiere'], ['def', 'Difese'], ['fleet', 'Flotte'], ['map', 'Mappa'], ['thr', 'Minacce'], ['rep', 'Rapporti'], ['emp', 'Impero'], ['col', 'Colonie'], ['rte', 'Rotte'], ['ach', 'Achievement'], ['mkt', 'Mercato'], ['camp', 'Campagna']];
+const TABS = [['over', 'Panoramica'], ['build', 'Edifici'], ['res', 'Ricerca'], ['yard', 'Cantiere'], ['def', 'Difese'], ['fleet', 'Flotte'], ['map', 'Mappa'], ['thr', 'Minacce'], ['rep', 'Rapporti'], ['emp', 'Impero'], ['col', 'Colonie'], ['rte', 'Rotte'], ['ctr', 'Contratti'], ['rel', 'Reliquie'], ['ach', 'Achievement'], ['mkt', 'Mercato'], ['camp', 'Campagna']];
 const WAR = ['n_fl', 'n_fp', 'n_cr', 'n_bs', 'n_bc', 'n_bm', 'n_ds', 'n_dst'];
 
 let st, last = Date.now(), lastVer = -1, saveAt = 0, pending = false, pressing = false;
@@ -38,7 +38,7 @@ function kindFxText(pl) {
   return `<b>${KIND[pl.kind]}</b>: ${a.length ? a.join(', ') : 'nessun effetto particolare'}.`;
 }
 function parseSave(raw) { const d = JSON.parse(raw); if (!d || !d.st || !Array.isArray(d.st.planets) || !d.st.outposts) throw new Error('Salvataggio non valido'); d.old = (d.v || 1) < 2; return d; }
-function migrate(s) { s.stats = s.stats || {}; s.intel = s.intel || {}; s.reports = s.reports || []; s.missions = s.missions || []; s.log = s.log || []; s.tech = s.tech || {}; s.rq = s.rq || []; s.outposts = s.outposts || {}; s.expd = s.expd || {}; s.routes = s.routes || []; s.ev = s.ev || { next: s.t + 14 * 3600, act: [], hist: [] }; s.ev.pend = s.ev.pend || []; s.ev.uid = s.ev.uid || 0; s.camp = s.camp || { lib: {}, won: null, final: null }; s.camp.k = s.camp.k || {}; s.hist = s.hist || []; s.hnext = s.hnext || s.t; s.hint = s.hint || 7200; s.debris = s.debris || {}; s.goals = s.goals || {}; s.cleared = s.cleared || {}; s.respawn = s.respawn || []; s.ach = s.ach || {}; s.achClaimed = s.achClaimed || {}; for (const p of s.planets) { if (!p.kind) { let w = null; try { w = p.moon ? null : E.worldAt(s, p.g, p.s, p.p); } catch (e) { } p.kind = p.moon ? 'moon' : (w && w.kind) || 'terra'; } p.b = p.b || {}; p.res = p.res || { m: 0, c: 0, d: 0 }; p.bq = p.bq || []; p.sq = p.sq || []; p.fleet = p.fleet || {}; p.def = p.def || {}; } for (const k in s.outposts) s.outposts[k].type = s.outposts[k].type || 'raider'; }
+function migrate(s) { s.stats = s.stats || {}; s.intel = s.intel || {}; s.reports = s.reports || []; s.missions = s.missions || []; s.log = s.log || []; s.tech = s.tech || {}; s.rq = s.rq || []; s.outposts = s.outposts || {}; s.expd = s.expd || {}; s.routes = s.routes || []; s.ruins = s.ruins || {}; s.ev = s.ev || { next: s.t + 14 * 3600, act: [], hist: [] }; s.ev.pend = s.ev.pend || []; s.ev.uid = s.ev.uid || 0; s.camp = s.camp || { lib: {}, won: null, final: null }; s.camp.k = s.camp.k || {}; s.hist = s.hist || []; s.hnext = s.hnext || s.t; s.hint = s.hint || 7200; s.debris = s.debris || {}; s.goals = s.goals || {}; s.cleared = s.cleared || {}; s.respawn = s.respawn || []; s.ach = s.ach || {}; s.achClaimed = s.achClaimed || {}; for (const p of s.planets) { if (!p.kind) { let w = null; try { w = p.moon ? null : E.worldAt(s, p.g, p.s, p.p); } catch (e) { } p.kind = p.moon ? 'moon' : (w && w.kind) || 'terra'; } p.b = p.b || {}; p.res = p.res || { m: 0, c: 0, d: 0 }; p.bq = p.bq || []; p.sq = p.sq || []; p.fleet = p.fleet || {}; p.def = p.def || {}; } for (const k in s.outposts) s.outposts[k].type = s.outposts[k].type || 'raider'; }
 function apply(d) { st = d.st; ui.speed = d.speed || 100; ui.paused = !!d.paused; migrate(st); ui.sel = d.sel || 1; ui.seen = d.seen || 0; if (!E.planetById(st, ui.sel)) ui.sel = st.planets[0].id; const p = P(); ui.mapG = p.g; ui.mapS = p.s; }
 function fresh() { st = E.newGame(); E.advance(st, 1); ui.sel = 1; ui.seen = 0; ui.mapG = 1; ui.mapS = 25; ui.tab = 'over'; F.ships = {}; }
 
@@ -203,7 +203,7 @@ function buildCard(pl, id) {
   return `<article class="card"><div class="ch">${ico(id, 4)}<div><h3>${d.n}</h3><div class="lv">Livello ${cur}${i.lvl > cur ? ` <em>(+${i.lvl - cur} in coda)</em>` : ''}</div></div></div><p class="dsc">${d.d}</p>${energyBlock(pl, id)}
   ${reqs.length ? `<p class="req">Richiede: ${reqs.map(r => `${E.nameOf(r.id)} ${r.need} (hai ${r.have})`).join(', ')}</p>` : ''}
   <div class="costs">${chips(i.cost)}</div>${!dyn ? `<div class="why">${i.why}</div>` : ''}
-  <div class="row"><span class="tm">${dur(i.time)}</span><button class="btn" data-act="build" data-id="${id}" ${dyn ? `data-cb="${i.cost.join(',')}"` : ''} ${i.ok ? '' : 'disabled'}>Costruisci</button>${E.MOON_ONLY[id] ? '' : `<button class="btn sm ghost" data-act="mass" data-id="${id}" title="Accoda su tutte le colonie">Tutte</button>`}</div></article>`;
+  <div class="row"><span class="tm">${dur(i.time)}</span><button class="btn" data-act="build" data-id="${id}" ${dyn ? `data-cb="${i.cost.join(',')}"` : ''} ${i.ok ? '' : 'disabled'}>Costruisci</button>${cur > 0 ? (() => { const di = E.dismantleInfo(st, pl, id), arm = ui.dis === pl.id + ':' + id; return `<button class="btn sm ${arm ? 'red' : 'ghost'}" data-act="dis" data-id="${id}" ${di.ok ? '' : 'disabled'} title="${di.ok ? 'Riduce di un livello' : di.why}">${arm ? 'Conferma?' : 'Smantella'}</button>${di.ok ? `<span class="dim" style="font-size:11px">${arm ? 'liv ' + di.lvl + ' · ' : ''}${chips(di.cost)}</span>` : ''}`; })() : ''}</div></article>`;
 }
 function buildTab() {
   const pl = P();
@@ -310,8 +310,9 @@ function mapTab() {
     else if (ts === 'pirate') { const o = st.outposts[E.key(g, s, p)], it = st.intel[o.key]; ic = ico('p_base', 3); tic = ico('p_base', 2); lab = 'L' + o.level; tx = `<b class="bad">Avamposto pirata liv ${o.level}</b> ${otn(o)} <span class="dim">· dist. ${d}</span><br><span class="dim">${it ? `Spiato ${dur(st.t - it.t)} fa · flotta ${it.fleet ? shipList(it.fleet) : '?'} · difese ${it.def ? shipList(it.def) : '?'}` : 'Mai spiato'}</span>`; ac = `<button class="btn sm" data-act="goto" data-g="${g}" data-s="${s}" data-p="${p}" data-type="spy">SPIA</button><button class="btn sm red" data-act="goto" data-g="${g}" data-s="${s}" data-p="${p}" data-type="attack">ATTACCA</button>`; }
     else if (ts === 'free') { const w = E.worldAt(st, g, s, p); ic = plimg(w.kind, w.v, 40); tic = plimg(w.kind, w.v, 30); lab = st.cleared[E.key(g, s, p)] ? 'libero' : ''; tx = `Pianeta libero <span class="dim">· ${KIND[w.kind]} · ${w.temp}°C · ${w.fields} campi · dist. ${d}</span>${st.cleared[E.key(g, s, p)] ? ' <span class="good">· liberato</span>' : ''}`; ac = `<button class="btn sm grn" data-act="goto" data-g="${g}" data-s="${s}" data-p="${p}" data-type="colonize">COLONIZZA</button>`; }
     else { tx = '<span class="dim">Spazio vuoto</span>'; }
+    const ru = E.ruinsOf(st)[E.key(g, s, p)]; if (ru) { lab = 'rovine'; tx += `<br><b class="warn">◆ Rovine antiche</b> <span class="dim">· scadono tra ${dur(ru.until - st.t)} · invia una spedizione</span>`; ac += `<button class="btn sm" data-act="goto" data-g="${g}" data-s="${s}" data-p="${p}" data-type="expedition">ESPLORA</button>`; }
     const deb = st.debris[E.key(g, s, p)]; if (deb) { tx += `<br><span class="warn">Detriti: ${fmt(deb.m)} metallo, ${fmt(deb.c)} cristallo</span>`; ac += `<button class="btn sm" data-act="goto" data-g="${g}" data-s="${s}" data-p="${p}" data-type="recycle">RICICLA</button>`; }
-    tiles += `<button class="tile ${ts} ${p === ui.mapP ? 'cur' : ''}" data-act="mpos" data-p="${p}" aria-label="Posizione ${p}"><span class="no">${p}</span><span class="tic">${tic}</span><span class="lb">${lab}</span>${deb ? '<i class="deb"></i>' : ''}</button>`;
+    tiles += `<button class="tile ${ts} ${p === ui.mapP ? 'cur' : ''}" data-act="mpos" data-p="${p}" aria-label="Posizione ${p}"><span class="no">${p}</span><span class="tic">${tic}</span><span class="lb">${lab}</span>${deb ? '<i class="deb"></i>' : ''}${ru ? '<i class="ruin"></i>' : ''}</button>`;
     if (p === ui.mapP) slot = `<div class="slot"><span class="no">${p}</span><span class="ic">${ic}</span><span class="tx">${tx}</span><span class="ac">${ac}</span></div>`;
   }
   return `<div class="panel"><h2>Mappa stellare</h2><div class="row">${[1, 2, 3].map(i => `<button class="btn sm ${i === g ? 'on' : 'ghost'}" data-act="mgal" data-g="${i}">Galassia ${i}</button>`).join('')}<span class="dim" style="margin-left:auto"><i class="dot" style="background:var(--grn)"></i> tue &nbsp;<i class="dot" style="background:var(--red)"></i> pirati &nbsp;<i class="dot" style="background:var(--yel)"></i> entrambi</span></div>
@@ -398,10 +399,21 @@ function cmdPanel(pl) {
   const head = `<p class="dim">Slot comandanti: <b>${used}/${slots}</b> · ogni 6 achievement sbloccati danno un nuovo slot.</p>`;
   if (C) {
     const d = E.CMD[C.t], up = C.lv < E.CMD_MAX ? E.cmdCost(st, C.lv + 1) : null;
-    return `<div class="panel"><h2>Comandante</h2>${head}<p><b class="good">${d.n}</b> · livello ${C.lv}/${E.CMD_MAX}</p><p class="dim">${d.d}</p><div class="row">${up ? `<button class="btn sm" data-act="cmdup" ${E.canPay(pl, up) ? '' : 'disabled'}>Promuovi (${fmt(up[0])} / ${fmt(up[1])} / ${fmt(up[2])})</button>` : ''}<button class="btn sm red" data-act="cmddis">Congeda</button></div></div>`;
+    const rk = E.cmdRank(pl), xp = C.xp || 0, lo = rk ? E.CMD_RANK_XP[rk - 1] : 0, hi = E.CMD_RANK_XP[rk], tr = E.CMD_TRAITS[C.t], ti = (C.trait || 0) % 2;
+    const xbar = hi ? `<div style="height:6px;background:var(--bg2,#0006);margin:4px 0"><div style="height:100%;width:${Math.round(100 * (xp - lo) / (hi - lo))}%;background:var(--yel)"></div></div><span class="dim">XP ${fmt(xp)}/${fmt(hi)} per il prossimo grado</span>` : `<span class="dim">XP ${fmt(xp)} · grado massimo</span>`;
+    return `<div class="panel"><h2>Comandante</h2>${head}<p><b class="good">${esc(E.cmdName(pl))}</b> · ${d.n} · livello ${C.lv}/${E.CMD_MAX} · <b class="warn">${E.CMD_RANKS[rk]}</b> <span class="dim">(+${rk * 8}% all'effetto)</span></p>${xbar}<p class="dim">${d.d}</p><p>Specialità: <b class="${rk >= 3 ? 'good' : 'dim'}">${tr[ti][1]}</b> <span class="dim">· ${tr[ti][2]} ${rk >= 3 ? '(attiva)' : '(si sblocca al grado Veterano)'}</span></p><p class="dim">L'esperienza cresce così: ${({ eng: 'edifici completati', adm: 'battaglie e raid respinti', qm: 'viaggi delle rotte commerciali', sci: 'ricerche completate', yard: 'edifici e unità costruiti' })[C.t]}.</p><div class="row">${up ? `<button class="btn sm" data-act="cmdup" ${E.canPay(pl, up) ? '' : 'disabled'}>Promuovi (${fmt(up[0])} / ${fmt(up[1])} / ${fmt(up[2])})</button>` : ''}<button class="btn sm red" data-act="cmddis">Congeda</button></div></div>`;
   }
   const c = E.cmdCost(st, 1), free = used < slots;
-  return `<div class="panel"><h2>Comandante</h2>${head}<p class="dim">Costo di assunzione: ${fmt(c[0])} metallo, ${fmt(c[1])} cristallo, ${fmt(c[2])} deuterio (cresce con il numero di comandanti).</p><div class="cards">${Object.keys(E.CMD).map(t => `<div class="card"><h3>${E.CMD[t].n}</h3><p class="dim">${E.CMD[t].d}</p><button class="btn sm" data-act="cmdhire" data-t="${t}" ${free && E.canPay(pl, c) ? '' : 'disabled'}>Assumi</button></div>`).join('')}</div></div>`;
+  return `<div class="panel"><h2>Comandante</h2>${head}<p class="dim">Costo di assunzione: ${fmt(c[0])} metallo, ${fmt(c[1])} cristallo, ${fmt(c[2])} deuterio (cresce con il numero di comandanti).</p><div class="cards">${Object.keys(E.CMD).map(t => `<div class="card"><h3>${E.CMD[t].n}</h3><p class="dim">${E.CMD[t].d}</p>${E.CMD_TRAITS[t].map((x, i) => `<p class="dim" style="font-size:11px">Specialità ${x[1]}: ${x[2]}</p><button class="btn sm" data-act="cmdhire" data-t="${t}" data-tr="${i}" ${free && E.canPay(pl, c) ? '' : 'disabled'}>Assumi ${x[1]}</button>`).join(' ')}</div>`).join('')}</div></div>`;
+}
+function priceChart() {
+  const h = (st.mk && st.mk.h) || []; if (h.length < 2) return '<p class="dim">Il listino si aggiorna ogni 6 ore: servono più dati per il grafico.</p>';
+  const W = 300, Hh = 80, L = 30, B = 4, T = 6, mn = 0.5, mx = 1.8, ys = v => Hh - B - (v - mn) / (mx - mn) * (Hh - B - T), xs = i => L + i / (h.length - 1) * (W - L - 4);
+  const lines = [['c', RC.c], ['d', RC.d]].map(x => `<polyline fill="none" stroke="${x[1]}" stroke-width="1.6" points="${h.map((p, i) => xs(i).toFixed(1) + ',' + ys(p[x[0]]).toFixed(1)).join(' ')}"/>`).join('');
+  const grid = [0.6, 1, 1.6].map(v => `<line x1="${L}" x2="${W - 4}" y1="${ys(v)}" y2="${ys(v)}" stroke="#303c60" stroke-width="1"/><text x="${L - 4}" y="${ys(v) + 3}" text-anchor="end" font-size="9" fill="#95a2c3">${Math.round(v * 100)}%</text>`).join('');
+  const cur = k => { const m = st.mk[k]; return `<b class="${m > 1.1 ? 'warn' : m < 0.9 ? 'good' : ''}">${Math.round(m * 100)}%</b>`; };
+  return `<div style="margin-top:10px"><b>Listino</b> <span class="dim">(prezzo rispetto al valore base; si aggiorna ogni 6 ore)</span><svg viewBox="0 0 ${W} ${Hh}" style="width:100%;height:auto;display:block" role="img" aria-label="Andamento dei prezzi">${grid}${lines}</svg>
+  <p><i class="dot c"></i> Cristallo ${cur('c')} · <i class="dot d"></i> Deuterio ${cur('d')} <span class="dim">· conviene comprare quando il prezzo è basso e vendere quando è alto</span></p>${st.mk.news ? `<p class="dim">${esc(st.mk.news.txt)}</p>` : ''}</div>`;
 }
 function mktTab() {
   const pl = P(); if (pl.moon) return decPanel() + '<div class="panel"><h2>Mercato</h2><p class="dim">Il mercante opera solo sui pianeti. Seleziona una colonia.</p></div>';
@@ -409,10 +421,11 @@ function mktTab() {
   const sel = (id, v) => `<select id="${id}" data-in="${id}">${['m', 'c', 'd'].map(k => `<option value="${k}" ${v === k ? 'selected' : ''}>${E.RN[k]}</option>`).join('')}</select>`;
   const hist = st.ev.hist.slice(0, 10);
   return decPanel() + `<div class="cols"><div class="panel"><h2>MERCANTE · ${esc(pl.name)}</h2>
-  <p class="dim">Scambia risorse tra tipi diversi. Valore relativo: 1 metallo = 0,63 cristallo = 0,33 deuterio. Commissione attuale: <b class="${fee < 0.1 ? 'good' : 'warn'}">${Math.round(fee * 100)}%</b>${fee < 0.1 ? ' (mercante di passaggio)' : ''}.</p>
+  <p class="dim">Scambia risorse tra tipi diversi. Valore attuale: 1 metallo = ${(1 / E.priceOf(st, 'c')).toFixed(2).replace('.', ',')} cristallo = ${(1 / E.priceOf(st, 'd')).toFixed(2).replace('.', ',')} deuterio. Commissione attuale: <b class="${fee < 0.1 ? 'good' : 'warn'}">${Math.round(fee * 100)}%</b>${fee < 0.1 ? ' (mercante di passaggio)' : ''}.</p>
   <div class="row"><span class="dim">Cedi</span>${sel('trgive', T.give)}<input type="number" id="tramt" min="1" data-in="tramt" value="${T.amt}" style="width:110px" aria-label="Quantità"><span class="dim">e ricevi</span>${sel('trget', T.get)}</div>
   <div class="row" style="margin:6px 0">${[25, 50, 100].map(p => `<button class="btn sm ghost" data-act="trpct" data-p="${p}">${p}%</button>`).join('')}<span class="dim">di ${E.RN[T.give].toLowerCase()} disponibile (${fmt(pl.res[T.give])})</span></div>
   <p>Riceverai <b id="trq" class="good">${fmt(q)}</b> ${E.RN[T.get].toLowerCase()}.</p><button class="btn" data-act="trade">Scambia</button>
+  ${priceChart()}
   <p class="dim" style="margin-top:8px">Scambi effettuati: ${st.stats.trades || 0}</p></div>
   <div class="stack"><div class="panel"><h2>EVENTI ATTIVI</h2>${act.length ? act.map(x => `<p><b class="${E.EVT[x.id].bad ? 'bad' : 'good'}">${E.EVT[x.id].n}</b> <span class="dim">· ${cd(x.until)}</span><br><span class="dim">${E.EVT[x.id].d}</span></p>`).join('') : '<p class="dim">Nessun evento in corso. Ogni 20-50 ore di gioco può succedere qualcosa: eventi con effetti temporanei, premi immediati o decisioni da prendere entro 24 ore.</p>'}</div>
   <div class="panel"><h2>REGISTRO EVENTI</h2>${hist.length ? hist.map(h => `<p><span class="dim">${clock(h.t)}</span> ${esc(h.txt)}</p>`).join('') : '<p class="dim">Ancora nessun evento.</p>'}</div></div></div>`;
@@ -454,6 +467,24 @@ function colRows() {
   });
 }
 function colIds() { const ids = Object.keys(ui.cs).filter(k => ui.cs[k]).map(Number).filter(id => st.planets.some(p => p.id === id)); return ids.length ? ids : undefined; }
+function relTab() {
+  const R = E.relSt(st), slots = E.relSlots(st), RC2 = ['', ' good', ' warn'], eq = R.eq.map(id => R.have.find(x => x.id === id)).filter(Boolean);
+  const card = (r, on) => { const D = E.RELIC[r.t]; return `<div class="panel" style="margin:0"><h2 class="${['dim', 'good', 'warn'][r.q]}">${D.n}</h2><p><b>${E.RAR[r.q]}</b> · +${Math.round(E.relVal(r) * 100)}% ${D.d}</p><button class="btn sm ${on ? 'ghost' : ''}" data-act="${on ? 'relun' : 'releq'}" data-id="${r.id}">${on ? 'Rimuovi' : 'Equipaggia'}</button></div>`; };
+  const free = R.have.filter(r => !R.eq.includes(r.id)).sort((a, b) => b.q - a.q);
+  const sum = Object.keys(E.RELIC).map(k => E.RELIC[k]).reduce((o, d) => { o[d.k] = d; return o; }, {});
+  return `<div class="panel"><h2>RELIQUIE · ${eq.length}/${slots} SLOT</h2><p class="dim">Le reliquie si trovano durante le spedizioni (e nelle rovine antiche). Equipaggiane fino a ${slots} per ottenere bonus passivi su tutto l'impero: non puoi usarne due dello stesso tipo. Ogni 20 achievement ottieni uno slot in più.</p>
+  <div class="cols">${eq.length ? eq.map(r => card(r, true)).join('') : '<p class="dim">Nessuna reliquia equipaggiata.</p>'}</div></div>
+  <div class="panel"><h2>COLLEZIONE (${free.length})</h2>${free.length ? `<div class="cols">${free.map(r => card(r, false)).join('')}</div>` : '<p class="dim">Nessuna reliquia da equipaggiare. Manda delle navi in spedizione per trovarne.</p>'}</div>`;
+}
+function ctrTab() {
+  const C = st.ct || { offers: [], active: [], done: 0, failed: 0 }, rew = c => rchips([c.rew.m, c.rew.c, c.rew.d]) + (c.rel ? ' <span class="chip"><b></b>Reliquia</span>' : '');
+  const bar = (a, b) => `<div style="height:6px;background:var(--bg2,#0006);margin:6px 0"><div style="height:100%;width:${Math.min(100, Math.round(100 * a / Math.max(1, b)))}%;background:var(--grn)"></div></div>`;
+  const act = C.active.map(c => { const p = E.ctProg(st, c); return `<div class="panel" style="margin:0 0 8px"><h2>${esc(p.txt)}</h2>${bar(p.have, p.need)}<p class="dim">Progresso ${fmt(p.have)}/${fmt(p.need)} · scade tra <b class="${c.due - st.t < 6 * 3600 ? 'bad' : ''}">${dur(c.due - st.t)}</b></p><div class="row" style="flex-wrap:wrap">${rewardLbl()}${rew(c)}${c.type === 'deliver' ? `<button class="btn sm" data-act="ctdel" data-id="${c.id}">Consegna da ${esc(P().name)}</button>` : ''}<button class="btn sm ghost red" data-act="ctab" data-id="${c.id}">Abbandona</button></div></div>`; }).join('');
+  function rewardLbl() { return '<span class="dim">Premio</span> '; }
+  const off = C.offers.map(c => { const p = E.ctProg(st, Object.assign({ base: 0, have: 0 }, c)); return `<div class="panel" style="margin:0 0 8px"><h2>${esc(p.txt)}</h2><p class="dim">Tempo concesso ${c.dl} ore · l'offerta scade tra ${dur(c.until - st.t)}</p><div class="row" style="flex-wrap:wrap">${rewardLbl()}${rew(c)}<button class="btn sm" data-act="ctacc" data-id="${c.id}" ${C.active.length >= E.CT_ACTIVE ? 'disabled' : ''}>Accetta</button></div></div>`; }).join('');
+  return `<div class="panel"><h2>BACHECA DEI CONTRATTI · ${C.active.length}/${E.CT_ACTIVE} ATTIVI</h2><p class="dim">Incarichi a tempo con ricompensa in risorse (accreditata sulla capitale). Nuove offerte ogni 12 ore circa, al massimo ${5} aperte. Completati ${C.done} · falliti ${C.failed}.</p>${act || '<p class="dim">Nessun contratto attivo.</p>'}</div>
+  <div class="panel"><h2>OFFERTE (${C.offers.length})</h2>${off || '<p class="dim">Nessuna offerta al momento: ne arriveranno presto.</p>'}</div>`;
+}
 function routesTab() {
   const pls = st.planets, label = p => `${esc(p.name)} [${p.g}:${p.s}:${p.p}]${p.moon ? ' (luna)' : ''}`;
   if (!ui.rt) ui.rt = { from: ui.sel, to: 0, res: { m: 1, c: 1, d: 0 }, keep: 50, every: 6, min: 10000, ship: 'auto', chk: 1 };
@@ -513,7 +544,7 @@ function empTab() {
 }
 
 /* ---------- render ---------- */
-const TAB_FN = { rte: routesTab, col: colTab, mkt: mktTab, camp: campTab, ach: achTab, thr: thrTab, over: overTab, build: buildTab, res: resTab, yard: () => unitTab(E.YARD_IDS, 'CANTIERE SPAZIALE'), def: () => unitTab(E.DEF_IDS, 'DIFESE PLANETARIE'), fleet: fleetTab, map: mapTab, rep: repTab, emp: empTab };
+const TAB_FN = { ctr: ctrTab, rel: relTab, rte: routesTab, col: colTab, mkt: mktTab, camp: campTab, ach: achTab, thr: thrTab, over: overTab, build: buildTab, res: resTab, yard: () => unitTab(E.YARD_IDS, 'CANTIERE SPAZIALE'), def: () => unitTab(E.DEF_IDS, 'DIFESE PLANETARIE'), fleet: fleetTab, map: mapTab, rep: repTab, emp: empTab };
 function renderMain() {
   const a = document.activeElement, id = a && a.id, ss = a && a.selectionStart;
   if (ui.tab === 'rep') ui.seen = st.reports.length ? st.reports[0].id : ui.seen;
@@ -564,12 +595,13 @@ function menuModal() {
 /* ---------- eventi ---------- */
 function setTab(t) { ui.tab = t; renderTabs(); renderMain(); tickDyn(); }
 function act(a, d, el) {
-  const pl = P(); let r;
+  const pl = P(); let r; if (a !== 'dis') ui.dis = null;
   switch (a) {
     case 'tab': return setTab(d.id);
     case 'sel': ui.sel = +d.id; { const p = P(); ui.mapG = p.g; ui.mapS = p.s; } F.ships = {}; if (d.go) ui.tab = d.go; return renderAll();
     case 'build': r = E.enqueueBuild(st, pl.id, d.id); if (!r.ok) toast(r.err, 1); return renderAll();
     case 'cbuild': E.cancelBuild(st, pl.id); return renderAll();
+    case 'dis': { const key = pl.id + ':' + d.id; if (ui.dis !== key) { ui.dis = key; return renderMain(); } ui.dis = null; r = E.dismantle(st, pl.id, d.id); toast(r.ok ? `${E.BLD[d.id].n} smantellato al livello ${r.lvl}` : r.err, !r.ok); return renderAll(); }
     case 'mass': toast(`${E.BLD[d.id].n}: accodato su ${E.massBuild(st, d.id)} colonie`); return renderAll();
     case 'massto': { const n = E.massBuildTo(st, ui.massSel, ui.massLvl, colIds()); toast(n ? `${E.nameOf(ui.massSel)}: ${n} costruzioni accodate` : 'Niente da accodare (livello già raggiunto o risorse mancanti)', !n); return renderAll(); }
     case 'massunit': { const n = E.massUnit(st, ui.massU, ui.massQ, colIds()); toast(n ? `${ui.massQ} × ${E.nameOf(ui.massU)} accodati su ${n} colonie` : 'Nessuna colonia può costruirle ora', !n); return renderAll(); }
@@ -593,7 +625,7 @@ function act(a, d, el) {
     case 'mpos': ui.mapP = ui.mapP === +d.p ? 0 : +d.p; return renderMain();
     case 'achone': { const r = E.achClaim(st, pl.id, d.id); if (!r.ok) toast(r.err, 1); else toast('Premio riscosso su ' + pl.name); return renderAll(); }
     case 'achall': { const r = E.achClaim(st, pl.id); if (!r.ok) toast(r.err, 1); else toast(`${r.n} premi riscossi su ${pl.name}`); return renderAll(); }
-    case 'cmdhire': r = E.cmdHire(st, pl.id, d.t); if (!r.ok) toast(r.err, 1); else toast(E.CMD[d.t].n + ' assunto'); return renderAll();
+    case 'cmdhire': r = E.cmdHire(st, pl.id, d.t, +d.tr || 0); if (!r.ok) toast(r.err, 1); else toast(E.CMD[d.t].n + ' assunto'); return renderAll();
     case 'cmdup': r = E.cmdPromote(st, pl.id); if (!r.ok) toast(r.err, 1); else toast('Comandante promosso'); return renderAll();
     case 'cmddis': E.cmdDismiss(st, pl.id); toast('Comandante congedato'); return renderAll();
     case 'evch': r = E.evChoose(st, +d.u, d.o); if (!r.ok) toast(r.err, 1); else toast(r.msg); return renderAll();
@@ -602,6 +634,11 @@ function act(a, d, el) {
     case 'colnone': ui.cs = {}; return renderMain();
     case 'coldng': ui.cs = {}; for (const x of colRows()) if (x.rk[2] < 2) ui.cs[x.p.id] = true; return renderMain();
     case 'colsort': ui.colSort = d.k; return renderMain();
+    case 'ctacc': r = E.ctAccept(st, +d.id); if (!r.ok) toast(r.err, true); return renderAll();
+    case 'ctab': E.ctAbandon(st, +d.id); return renderAll();
+    case 'ctdel': r = E.ctDeliver(st, +d.id, pl.id); toast(r.ok ? `Consegnati ${r.n}` : r.err, !r.ok); return renderAll();
+    case 'releq': r = E.relEquip(st, +d.id); if (!r.ok) toast(r.err, true); return renderAll();
+    case 'relun': E.relUnequip(st, +d.id); return renderAll();
     case 'rtadd': { const R = ui.rt; r = E.routeAdd(st, { from: R.from, to: R.to, res: RES.filter(k => R.res[k]), keep: R.keep, every: R.every, min: R.min, ship: R.ship, chk: !!R.chk }); if (!r.ok) toast(r.err, true); else toast('Rotta creata: la prima partenza è tra un minuto'); return renderMain(); }
     case 'rttog': { const x = (st.routes || []).find(q => q.id === +d.id); if (x) E.routeSet(st, x.id, { on: !x.on }); return renderMain(); }
     case 'rtnow': { const x = (st.routes || []).find(q => q.id === +d.id); if (x) { r = E.routeRun(st, x); toast(r.ok ? 'Navi in partenza' : r.err, !r.ok); st.ver++; } return renderAll(); }

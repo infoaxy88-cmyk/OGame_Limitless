@@ -134,3 +134,23 @@ Missione "Spedizione" verso un punto di spazio libero: esito casuale (giacimenti
 ## Rotte commerciali automatiche
 
 Scheda "Rotte": scegli origine, destinazione, risorse, riserva (% del magazzino da non toccare), intervallo in ore e carico minimo. A ogni scadenza le navi da carico a casa (grandi poi piccole, o solo un tipo) partono da sole con l'eccedenza, senza superare la capacità del magazzino di destinazione (contando anche i carichi in viaggio; il controllo si può disattivare con il flag "verifica magazzino del destinatario") e pagando il carburante in deuterio. Max 50 rotte. Le partite esistenti ricevono la lista `routes` vuota alla prima apertura.
+
+## Mercato dinamico e reliquie
+
+I prezzi di cristallo e deuterio fluttuano ogni 6 ore (0,6x–1,7x) con un grafico nella scheda Mercato. Le reliquie si trovano nelle spedizioni e nelle rovine: 11 tipi in 3 rarità, equipaggiabili in 2 slot (+1 ogni 20 achievement), uno per tipo.
+
+## Rovine antiche
+
+Ogni tanto compaiono sulla mappa (rombo giallo) rovine di una civiltà scomparsa, per 7 giorni (massimo 3). Una spedizione verso quelle coordinate trattiene la flotta e propone una scelta: aprire il sigillo (55% reliquia rara e risorse, 45% crollo con perdita di un quarto delle navi), scansione prudente o ritirata. Senza risposta in 24 ore la flotta si ritira.
+
+## Bacheca dei contratti
+
+Scheda Contratti: fino a 5 offerte aperte, 3 attivi. Tipi: consegna di risorse, distruzione di un avamposto, respingere raid, portare un edificio o una ricerca a un livello, completare spedizioni. Ricompensa proporzionata alla produzione dell'impero.
+
+## Comandanti con esperienza
+
+Ogni comandante ha nome, XP e gradi (Recluta → Leggenda, +8% all'effetto per grado). Al grado Veterano si attiva la specialità scelta all'assunzione. L'XP arriva da edifici, unità, battaglie, ricerche e rotte commerciali a seconda del ruolo. I comandanti già assunti ricevono nome e XP 0 automaticamente.
+
+## Smantellamento
+
+Negli Edifici il pulsante «Smantella» (con conferma) riduce di un livello una struttura al 10% del costo di quel livello.

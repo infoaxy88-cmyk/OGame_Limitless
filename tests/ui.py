@@ -33,8 +33,13 @@ with sync_playwright() as p:
     pg.evaluate("__game.act('tab',{id:'col'})"); pg.click('.crow input[type=checkbox]'); ok(pg.evaluate("Object.values(__game.ui.cs).some(Boolean)"), 'Selezione di una colonia nella vista Colonie')
     pg.evaluate("__game.ui.cs={}")
     pg.set_viewport_size({'width': 400, 'height': 800})
-    for t in ['over', 'build', 'res', 'yard', 'def', 'fleet', 'map', 'thr', 'rep', 'emp', 'col', 'rte', 'mkt', 'camp', 'ach']:
+    for t in ['over', 'build', 'res', 'yard', 'def', 'fleet', 'map', 'thr', 'rep', 'emp', 'col', 'rte', 'rel', 'ctr', 'mkt', 'camp', 'ach']:
         pg.evaluate(f"__game.act('tab',{{id:'{t}'}})"); ok(pg.evaluate("document.documentElement.scrollWidth") <= 400, f'Nessuno scorrimento orizzontale a 400px: {t}')
+    pg.evaluate("()=>{const h=__game.st().planets[0];h.b.bm=5;h.res={m:9e5,c:5e5,d:3e5};__game.act('tab',{id:'build'})}")
+    ok('Tutte' not in pg.evaluate("[...document.querySelectorAll('#main button')].map(b=>b.textContent).join('|')"), 'Edifici: bottone Tutte rimosso')
+    pg.evaluate("__game.act('dis',{id:'bm'},null)"); ok(pg.evaluate("__game.st().planets[0].b.bm") == 5, 'Smantella: serve la conferma')
+    pg.evaluate("__game.act('dis',{id:'bm'},null)"); ok(pg.evaluate("__game.st().planets[0].b.bm") == 4, 'Smantella: livello ridotto dopo conferma')
+    pg.evaluate("__game.act('tab',{id:'ctr'})"); ok('BACHECA' in pg.inner_text('#main'), 'Scheda Contratti visibile')
     pg.evaluate("()=>{const st=__game.st(),h=st.planets[0];h.fleet.n_cl=20;h.fleet.n_cr=10;h.res.d=1e6;__game.act('tab',{id:'fleet'});__game.act('fpre',{type:'expedition'},null)}")
     pg.fill('#f-s', '28'); pg.fill('#f-p', '3'); pg.wait_for_timeout(100)
     ok('Spedizioni in corso' in pg.inner_text('#f-sum'), 'Scheda Flotte: riepilogo della spedizione')
@@ -55,7 +60,7 @@ with sync_playwright() as p:
     pg2.add_init_script('if(!sessionStorage.getItem("seeded")){sessionStorage.setItem("seeded","1");localStorage.setItem("frontiera-stellare-v1",' + json.dumps(old) + ')}'); pg2.goto('file://' + page); pg2.wait_for_timeout(600)
     ok(pg2.evaluate("__game.st().t") > 1000, 'Salvataggio vecchio: caricato davvero (non una nuova partita)')
     pg2.evaluate("()=>{const E=__game.E,st=__game.st();E.advance(st,st.t+86400);__game.renderAll()}")
-    for t in ['over', 'build', 'emp', 'col', 'rte', 'camp', 'mkt', 'map']:
+    for t in ['over', 'build', 'emp', 'col', 'rte', 'rel', 'ctr', 'camp', 'mkt', 'map']:
         pg2.evaluate(f"__game.act('tab',{{id:'{t}'}})")
     pg2.evaluate("__game.act('tab',{id:'over'})")
     ok(not errs2, 'Salvataggio vecchio: nessun errore JavaScript ' + str(errs2))
