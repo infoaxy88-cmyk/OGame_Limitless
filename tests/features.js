@@ -366,6 +366,7 @@ st.tech.tpl = 0; E.advance(st, st.t + 1); const m0 = E.rates(st, h).ph.m; st.tec
     E.advance(st, st.t + 100); const first = st.missions.find(m => m.type === 'transport').cargo.m; ok(first > 20000, 'Senza verifica: invia oltre lo spazio libero del destinatario (' + first + ')');
     E.routeSet(st, r.id, { chk: true }); const [s2, h2] = mk(); const r2 = E.routeAdd(s2, { from: h2.id, to: 50, res: ['m'], keep: 0, every: 1, min: 1000 }).r; ok(r2.chk === true, 'Verifica attiva di default'); E.advance(s2, s2.t + 100); ok(s2.missions.find(m => m.type === 'transport').cargo.m <= 5000 * Math.floor(2.5 * Math.exp(20 * 8 / 33)), 'Con verifica: non supera lo spazio libero');
     const old = E.routeAdd(s2, { from: h2.id, to: 50, res: ['c'] }).r; delete old.chk; ok(old.chk === undefined && !!E.routeRun, 'Vecchie rotte senza flag: trattate come verifica attiva'); }
+  { const [st, h, c] = mk(); let n = 0; for (let i = 0; i < 60; i++) if (E.routeAdd(st, { from: h.id, to: 50, res: ['m'] }).ok) n++; ok(n === 50 && E.ROUTE_MAX === 50, 'Massimo 50 rotte'); }
 }
 
 console.log(fail ? `\n${fail} CONTROLLI FALLITI` : '\nTutti i controlli superati');

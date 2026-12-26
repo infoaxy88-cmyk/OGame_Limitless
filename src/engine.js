@@ -1240,7 +1240,7 @@ function process(st) {
   }
 }
 /* ---------- rotte commerciali automatiche ---------- */
-const ROUTE_MAX = 30;
+const ROUTE_MAX = 50;
 function routeAdd(st, o) {
   st.routes = st.routes || []; const a = planetById(st, o.from), b = planetById(st, o.to);
   if (!a || !b) return { ok: false, err: 'Pianeta non valido' };
