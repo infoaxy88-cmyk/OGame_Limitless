@@ -33,7 +33,7 @@ with sync_playwright() as p:
     pg.evaluate("__game.act('tab',{id:'col'})"); pg.click('.crow input[type=checkbox]'); ok(pg.evaluate("Object.values(__game.ui.cs).some(Boolean)"), 'Selezione di una colonia nella vista Colonie')
     pg.evaluate("__game.ui.cs={}")
     pg.set_viewport_size({'width': 400, 'height': 800})
-    for t in ['over', 'build', 'res', 'yard', 'def', 'fleet', 'map', 'thr', 'rep', 'emp', 'col', 'mkt', 'camp', 'ach']:
+    for t in ['over', 'build', 'res', 'yard', 'def', 'fleet', 'map', 'thr', 'rep', 'emp', 'col', 'rte', 'mkt', 'camp', 'ach']:
         pg.evaluate(f"__game.act('tab',{{id:'{t}'}})"); ok(pg.evaluate("document.documentElement.scrollWidth") <= 400, f'Nessuno scorrimento orizzontale a 400px: {t}')
     pg.evaluate("()=>{const st=__game.st(),h=st.planets[0];h.fleet.n_cl=20;h.fleet.n_cr=10;h.res.d=1e6;__game.act('tab',{id:'fleet'});__game.act('fpre',{type:'expedition'},null)}")
     pg.fill('#f-s', '28'); pg.fill('#f-p', '3'); pg.wait_for_timeout(100)
@@ -41,6 +41,12 @@ with sync_playwright() as p:
     pg.click('[data-act=send]'); ok(pg.evaluate("__game.st().missions.some(m=>m.type==='expedition')"), 'Spedizione lanciata dall\'interfaccia')
     pg.evaluate("()=>{const st=__game.st();__game.E.advance(st,st.t+10*86400);__game.act('tab',{id:'rep'});__game.ui.repF='exp';__game.renderAll()}")
     ok(pg.evaluate("document.querySelectorAll('.rep').length") >= 1, 'Rapporto di spedizione nella scheda Rapporti')
+    pg.evaluate("()=>{const st=__game.st(),E=__game.E,h=st.planets[0];h.b.sm=4;h.b.sc=4;h.res={m:9e5,c:5e5,d:3e5};h.fleet.n_cp=20;const c=JSON.parse(JSON.stringify(h));Object.assign(c,{id:77,p:9,name:'Beta',b:{},bq:[],sq:[],res:{m:0,c:0,d:0},fleet:{},def:{}});st.planets.push(c);__game.act('tab',{id:'rte'})}")
+    pg.select_option('#rt-to', '77'); pg.fill('#rt-every', '2'); pg.click('[data-act=rtadd]')
+    ok(pg.evaluate("__game.st().routes.length") == 1 and 'ATTIVA' in pg.inner_text('#main'), 'Rotte: creazione dall\'interfaccia')
+    pg.evaluate("()=>{const st=__game.st();__game.E.advance(st,st.t+3*3600);__game.renderAll()}")
+    ok(pg.evaluate("__game.st().routes[0].trips") >= 1 and 'Beta' in pg.inner_text('#main'), 'Rotte: partenza automatica registrata')
+    pg.click('[data-act=rttog]'); ok('IN PAUSA' in pg.inner_text('#main'), 'Rotte: pausa'); pg.click('[data-act=rtdel]'); ok(pg.evaluate("__game.st().routes.length") == 0, 'Rotte: eliminazione')
     # salvataggio di una versione precedente (senza eventi, campagna, storico, comandanti ecc.)
     old = pg.evaluate("""()=>{const st=JSON.parse(JSON.stringify(__game.st()));for(const k of ['ev','camp','hist','hnext','hint','goals','cleared','respawn','ach','achClaimed'])delete st[k];
       for(const p of st.planets){delete p.cmd;delete p.kind;}
@@ -49,7 +55,7 @@ with sync_playwright() as p:
     pg2.add_init_script('if(!sessionStorage.getItem("seeded")){sessionStorage.setItem("seeded","1");localStorage.setItem("frontiera-stellare-v1",' + json.dumps(old) + ')}'); pg2.goto('file://' + page); pg2.wait_for_timeout(600)
     ok(pg2.evaluate("__game.st().t") > 1000, 'Salvataggio vecchio: caricato davvero (non una nuova partita)')
     pg2.evaluate("()=>{const E=__game.E,st=__game.st();E.advance(st,st.t+86400);__game.renderAll()}")
-    for t in ['over', 'build', 'emp', 'col', 'camp', 'mkt', 'map']:
+    for t in ['over', 'build', 'emp', 'col', 'rte', 'camp', 'mkt', 'map']:
         pg2.evaluate(f"__game.act('tab',{{id:'{t}'}})")
     pg2.evaluate("__game.act('tab',{id:'over'})")
     ok(not errs2, 'Salvataggio vecchio: nessun errore JavaScript ' + str(errs2))

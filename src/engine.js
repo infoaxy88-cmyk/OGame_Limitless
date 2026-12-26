@@ -1224,6 +1224,7 @@ function process(st) {
     while (st.rq[0] && st.rq[0].end <= t) { completeResearch(st); again = true; }
     const due = st.missions.filter(m => (m.phase === 'out' ? m.tArr : m.tRet) <= t).sort((a, b) => (a.phase === 'out' ? a.tArr : a.tRet) - (b.phase === 'out' ? b.tArr : b.tRet));
     for (const m of due) { if (st.missions.indexOf(m) < 0) continue; handleMission(st, m); again = true; }
+    if (st.routes) for (const r of st.routes) if (r.on && r.next <= t) { r.next = st.t + r.every * 3600; routeRun(st, r); again = true; }
     for (const k of Object.keys(st.outposts)) {
       const o = st.outposts[k]; if (!o) continue;
       if (o.nextUp <= t) { touch(st, o); const cap = pirateCap(st); if (o.level < cap) { o.level++; } o.nextUp = st.t + (TUNE.upBase + rnd(st) * TUNE.upVar) * H; }
@@ -1237,6 +1238,47 @@ function process(st) {
     if (st.hnext <= t) sampleHist(st);
     campCheck(st);
   }
+}
+/* ---------- rotte commerciali automatiche ---------- */
+const ROUTE_MAX = 30;
+function routeAdd(st, o) {
+  st.routes = st.routes || []; const a = planetById(st, o.from), b = planetById(st, o.to);
+  if (!a || !b) return { ok: false, err: 'Pianeta non valido' };
+  if (a === b) return { ok: false, err: 'Origine e destinazione devono essere diverse' };
+  const res = RES.filter(k => o.res && o.res.includes(k)); if (!res.length) return { ok: false, err: 'Scegli almeno una risorsa' };
+  if (st.routes.length >= ROUTE_MAX) return { ok: false, err: 'Massimo ' + ROUTE_MAX + ' rotte' };
+  const r = { id: (st.rseq = (st.rseq || 0) + 1), from: a.id, to: b.id, res, keep: Math.max(0, Math.min(100, Math.floor(o.keep == null ? 50 : o.keep))), every: Math.max(1, Math.min(168, Math.floor(o.every || 6))), min: Math.max(0, Math.floor(o.min == null ? 10000 : o.min)), ship: ['auto', 'n_cp', 'n_cl'].includes(o.ship) ? o.ship : 'auto', on: true, next: st.t + 60, trips: 0, moved: { m: 0, c: 0, d: 0 }, fuel: 0, last: null };
+  st.routes.push(r); st.ver++; return { ok: true, r };
+}
+function routeSet(st, id, patch) {
+  const r = (st.routes || []).find(x => x.id === id); if (!r) return { ok: false, err: 'Rotta non trovata' };
+  if ('on' in patch) { r.on = !!patch.on; if (r.on && r.next < st.t) r.next = st.t + 60; }
+  if ('keep' in patch) r.keep = Math.max(0, Math.min(100, Math.floor(patch.keep) || 0));
+  if ('every' in patch) r.every = Math.max(1, Math.min(168, Math.floor(patch.every) || 1));
+  if ('min' in patch) r.min = Math.max(0, Math.floor(patch.min) || 0);
+  st.ver++; return { ok: true, r };
+}
+function routeDel(st, id) { st.routes = (st.routes || []).filter(x => x.id !== id); st.ver++; return { ok: true }; }
+function routeRun(st, r) {
+  const fail = text => { r.last = { t: st.t, ok: false, text }; return { ok: false, err: text }; };
+  const src = planetById(st, r.from), dst = planetById(st, r.to);
+  if (!src || !dst) { r.on = false; return fail('Pianeta non più disponibile: rotta sospesa'); }
+  const to = { g: dst.g, s: dst.s, p: dst.p, m: dst.moon ? 1 : 0 };
+  const inflight = k => st.missions.filter(m => m.side === 'p' && m.type === 'transport' && m.phase === 'out' && m.to.g === to.g && m.to.s === to.s && m.to.p === to.p && !!m.to.m === !!to.m).reduce((a, m) => a + (m.cargo[k] || 0), 0);
+  const amt = { m: 0, c: 0, d: 0 }; let anySurplus = false;
+  for (const k of r.res) { const surplus = src.res[k] - capOf(src, k) * r.keep / 100, room = capOf(dst, k) - dst.res[k] - inflight(k); if (surplus >= 1) anySurplus = true; amt[k] = Math.floor(Math.max(0, Math.min(surplus, room))); }
+  let total = amt.m + amt.c + amt.d; if (total < Math.max(1, r.min)) return fail(total < 1 ? (anySurplus ? 'Magazzino del destinatario pieno' : 'Nessuna eccedenza da inviare') : `Carico troppo piccolo (${total} < ${r.min})`);
+  const ids = r.ship === 'auto' ? ['n_cp', 'n_cl'] : [r.ship], fleet = {}; let rem = total;
+  for (const id of ids) { const n = Math.min(src.fleet[id] || 0, Math.ceil(rem / UNITS[id].cg)); if (n > 0) { fleet[id] = n; rem -= n * UNITS[id].cg; } if (rem <= 0) break; }
+  if (!Object.keys(fleet).length) return fail('Nessuna nave da carico a casa');
+  const cap = capacity(fleet); if (cap < total) { const f = cap / total; for (const k of RES) amt[k] = Math.floor(amt[k] * f); }
+  const fuel = flightInfo(st, fleet, src, to, 100).fuel; if (src.res.d < fuel) return fail('Deuterio insufficiente per il carburante');
+  amt.d = Math.max(0, Math.min(amt.d, Math.floor(src.res.d - fuel))); total = amt.m + amt.c + amt.d;
+  if (total < Math.max(1, r.min)) return fail(`Carico troppo piccolo dopo il carburante (${total})`);
+  const res = sendFleet(st, src.id, fleet, to, 'transport', 100, amt); if (!res.ok) return fail(res.err);
+  r.trips++; r.fuel += fuel; for (const k of RES) r.moved[k] += amt[k]; bump(st, 'routeTrips');
+  r.last = { t: st.t, ok: true, text: `${Object.keys(fleet).map(i => fleet[i] + ' × ' + UNITS[i].n).join(', ')} con ${[['m', 'metallo'], ['c', 'cristallo'], ['d', 'deuterio']].filter(x => amt[x[0]] > 0).map(x => amt[x[0]] + ' ' + x[1]).join(', ')} (carburante ${Math.round(fuel)} deuterio)` };
+  return { ok: true, amt, fuel };
 }
 function advance(st, target) {
   let guard = 0; if (st.ev) setEvGlobals(st);
@@ -1253,6 +1295,7 @@ function advance(st, target) {
     for (const k in st.outposts) { const o = st.outposts[k]; if (o.nextRaid < nt) nt = o.nextRaid; if (o.nextUp < nt) nt = o.nextUp; }
     for (const e of st.respawn) if (e < nt) nt = e;
     if (st.ev.next < nt) nt = st.ev.next; for (const a of st.ev.act) if (a.until < nt) nt = a.until; for (const e of st.ev.pend) if (e.until < nt) nt = e.until; if (st.hnext < nt) nt = st.hnext;
+    if (st.routes) for (const r of st.routes) if (r.on && r.next < nt) nt = r.next;
     if (nt < st.t) nt = st.t;
     const dt = nt - st.t;
     if (dt > 0) for (const pl of st.planets) integrate(pl, dt);
@@ -1280,7 +1323,7 @@ function empireTotals(st) {
 
 const api = {
   H, NG, NS, NP, RES, RN, BLD, TECH, SHIP, DEF, UNITS, SHIP_IDS, DEF_IDS, nameOf, newGame, advance, worldAt, tileState, dist, key,
-  planetById, planetAt, moonOf, expSlots, empireMalus, EXP_OUT, EXP_AMBUSH, createMoon, PHALANX_COST, jgCooldown, phalanxRange, KINDFX, kindFx, MOONFX, moonType, phalanxCost, colonyCount, fieldsOf, usedFields, TUNE, CMD, CMD_MAX, cmdSlots, cmdCount, cmdCost, cmdHire, cmdPromote, cmdDismiss, EVT, CHOICE_DEF, mkChoice, choiceView, evChoose, evActive, runEvent, PRICE, tradeFee, tradeQuote, trade, campInfo, campCheck, finalScore, sampleHist, RESPAWN_P, satEnergy, labPower, SAT, SAT_IDS, YARD_IDS, MOON, MOON_B, MOON_ONLY, DRIVE_BONUS, PHALANX_COST, buildAllowed, moonInfo, buildMoon, phalanxScan, phalanxRange, jumpFleet, jgCooldown, rates, energyInfo, solarNeeded, energyUse, energyGen, fusionDeut, capOf, empireFactor, labLevel, buildInfo, enqueueBuild, cancelBuild, systemInfo, defenseMul, ACH, ACH_RANKS, ACH_REWARD, achReward, achClaim, achStatus, achCheck, massBuild, massBuildTo, massUnit, OTYPE, baseOf, researchInfo, enqueueResearch, cancelResearch,
+  planetById, planetAt, moonOf, routeAdd, routeSet, routeDel, routeRun, ROUTE_MAX, expSlots, empireMalus, EXP_OUT, EXP_AMBUSH, createMoon, PHALANX_COST, jgCooldown, phalanxRange, KINDFX, kindFx, MOONFX, moonType, phalanxCost, colonyCount, fieldsOf, usedFields, TUNE, CMD, CMD_MAX, cmdSlots, cmdCount, cmdCost, cmdHire, cmdPromote, cmdDismiss, EVT, CHOICE_DEF, mkChoice, choiceView, evChoose, evActive, runEvent, PRICE, tradeFee, tradeQuote, trade, campInfo, campCheck, finalScore, sampleHist, RESPAWN_P, satEnergy, labPower, SAT, SAT_IDS, YARD_IDS, MOON, MOON_B, MOON_ONLY, DRIVE_BONUS, PHALANX_COST, buildAllowed, moonInfo, buildMoon, phalanxScan, phalanxRange, jumpFleet, jgCooldown, rates, energyInfo, solarNeeded, energyUse, energyGen, fusionDeut, capOf, empireFactor, labLevel, buildInfo, enqueueBuild, cancelBuild, systemInfo, defenseMul, ACH, ACH_RANKS, ACH_REWARD, achReward, achClaim, achStatus, achCheck, massBuild, massBuildTo, massUnit, OTYPE, baseOf, researchInfo, enqueueResearch, cancelResearch,
   unitInfo, unitCost, maxAffordable, enqueueUnit, cancelUnit, flightInfo, sendFleet, recall, maxSlots, usedSlots, shipSpeed, capacity,
   pirateBase, pirateCap, reachOf, threats, empireTotals, score, reqList, battle, canPay, valueOf,
 };

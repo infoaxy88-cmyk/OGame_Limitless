@@ -5,7 +5,7 @@ const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || d
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const KIND = { terra: 'Terrestre', ocean: 'Oceanico', desert: 'Desertico', lava: 'Vulcanico', ice: 'Ghiacciato', gas: 'Gassoso', moon: 'Luna' };
 const TYPES = { attack: 'Attacco', spy: 'Spionaggio', colonize: 'Colonizzazione', transport: 'Trasporto', deploy: 'Schieramento', recycle: 'Riciclaggio', expedition: 'Spedizione' };
-const TABS = [['over', 'Panoramica'], ['build', 'Edifici'], ['res', 'Ricerca'], ['yard', 'Cantiere'], ['def', 'Difese'], ['fleet', 'Flotte'], ['map', 'Mappa'], ['thr', 'Minacce'], ['rep', 'Rapporti'], ['emp', 'Impero'], ['col', 'Colonie'], ['ach', 'Achievement'], ['mkt', 'Mercato'], ['camp', 'Campagna']];
+const TABS = [['over', 'Panoramica'], ['build', 'Edifici'], ['res', 'Ricerca'], ['yard', 'Cantiere'], ['def', 'Difese'], ['fleet', 'Flotte'], ['map', 'Mappa'], ['thr', 'Minacce'], ['rep', 'Rapporti'], ['emp', 'Impero'], ['col', 'Colonie'], ['rte', 'Rotte'], ['ach', 'Achievement'], ['mkt', 'Mercato'], ['camp', 'Campagna']];
 const WAR = ['n_fl', 'n_fp', 'n_cr', 'n_bs', 'n_bc', 'n_bm', 'n_ds', 'n_dst'];
 
 let st, last = Date.now(), lastVer = -1, saveAt = 0, pending = false, pressing = false;
@@ -38,7 +38,7 @@ function kindFxText(pl) {
   return `<b>${KIND[pl.kind]}</b>: ${a.length ? a.join(', ') : 'nessun effetto particolare'}.`;
 }
 function parseSave(raw) { const d = JSON.parse(raw); if (!d || !d.st || !Array.isArray(d.st.planets) || !d.st.outposts) throw new Error('Salvataggio non valido'); d.old = (d.v || 1) < 2; return d; }
-function migrate(s) { s.stats = s.stats || {}; s.intel = s.intel || {}; s.reports = s.reports || []; s.missions = s.missions || []; s.log = s.log || []; s.tech = s.tech || {}; s.rq = s.rq || []; s.outposts = s.outposts || {}; s.expd = s.expd || {}; s.ev = s.ev || { next: s.t + 14 * 3600, act: [], hist: [] }; s.ev.pend = s.ev.pend || []; s.ev.uid = s.ev.uid || 0; s.camp = s.camp || { lib: {}, won: null, final: null }; s.camp.k = s.camp.k || {}; s.hist = s.hist || []; s.hnext = s.hnext || s.t; s.hint = s.hint || 7200; s.debris = s.debris || {}; s.goals = s.goals || {}; s.cleared = s.cleared || {}; s.respawn = s.respawn || []; s.ach = s.ach || {}; s.achClaimed = s.achClaimed || {}; for (const p of s.planets) { if (!p.kind) { let w = null; try { w = p.moon ? null : E.worldAt(s, p.g, p.s, p.p); } catch (e) { } p.kind = p.moon ? 'moon' : (w && w.kind) || 'terra'; } p.b = p.b || {}; p.res = p.res || { m: 0, c: 0, d: 0 }; p.bq = p.bq || []; p.sq = p.sq || []; p.fleet = p.fleet || {}; p.def = p.def || {}; } for (const k in s.outposts) s.outposts[k].type = s.outposts[k].type || 'raider'; }
+function migrate(s) { s.stats = s.stats || {}; s.intel = s.intel || {}; s.reports = s.reports || []; s.missions = s.missions || []; s.log = s.log || []; s.tech = s.tech || {}; s.rq = s.rq || []; s.outposts = s.outposts || {}; s.expd = s.expd || {}; s.routes = s.routes || []; s.ev = s.ev || { next: s.t + 14 * 3600, act: [], hist: [] }; s.ev.pend = s.ev.pend || []; s.ev.uid = s.ev.uid || 0; s.camp = s.camp || { lib: {}, won: null, final: null }; s.camp.k = s.camp.k || {}; s.hist = s.hist || []; s.hnext = s.hnext || s.t; s.hint = s.hint || 7200; s.debris = s.debris || {}; s.goals = s.goals || {}; s.cleared = s.cleared || {}; s.respawn = s.respawn || []; s.ach = s.ach || {}; s.achClaimed = s.achClaimed || {}; for (const p of s.planets) { if (!p.kind) { let w = null; try { w = p.moon ? null : E.worldAt(s, p.g, p.s, p.p); } catch (e) { } p.kind = p.moon ? 'moon' : (w && w.kind) || 'terra'; } p.b = p.b || {}; p.res = p.res || { m: 0, c: 0, d: 0 }; p.bq = p.bq || []; p.sq = p.sq || []; p.fleet = p.fleet || {}; p.def = p.def || {}; } for (const k in s.outposts) s.outposts[k].type = s.outposts[k].type || 'raider'; }
 function apply(d) { st = d.st; ui.speed = d.speed || 100; ui.paused = !!d.paused; migrate(st); ui.sel = d.sel || 1; ui.seen = d.seen || 0; if (!E.planetById(st, ui.sel)) ui.sel = st.planets[0].id; const p = P(); ui.mapG = p.g; ui.mapS = p.s; }
 function fresh() { st = E.newGame(); E.advance(st, 1); ui.sel = 1; ui.seen = 0; ui.mapG = 1; ui.mapS = 25; ui.tab = 'over'; F.ships = {}; }
 
@@ -454,6 +454,27 @@ function colRows() {
   });
 }
 function colIds() { const ids = Object.keys(ui.cs).filter(k => ui.cs[k]).map(Number).filter(id => st.planets.some(p => p.id === id)); return ids.length ? ids : undefined; }
+function routesTab() {
+  const pls = st.planets, label = p => `${esc(p.name)} [${p.g}:${p.s}:${p.p}]${p.moon ? ' (luna)' : ''}`;
+  if (!ui.rt) ui.rt = { from: ui.sel, to: 0, res: { m: 1, c: 1, d: 0 }, keep: 50, every: 6, min: 10000, ship: 'auto' };
+  const R = ui.rt; if (!pls.some(p => p.id === R.from)) R.from = ui.sel; if (!pls.some(p => p.id === R.to) || R.to === R.from) R.to = (pls.find(p => p.id !== R.from) || {}).id || 0;
+  const opt = (v) => pls.map(p => `<option value="${p.id}" ${p.id === v ? 'selected' : ''}>${label(p)}</option>`).join('');
+  const routes = st.routes || [];
+  const form = `<div class="panel"><h2>NUOVA ROTTA</h2><p class="dim">Ogni X ore le navi da carico partono da sole e portano l'eccedenza oltre la riserva al pianeta di destinazione. Il viaggio consuma deuterio dall'origine.</p>
+  <div class="fgrid"><label for="rt-from">Da</label><select id="rt-from" data-in="rtfrom">${opt(R.from)}</select>
+  <label for="rt-to">A</label><select id="rt-to" data-in="rtto">${opt(R.to)}</select>
+  <label>Risorse</label><span class="row">${RES.map(k => `<label class="chk"><input type="checkbox" id="rt-r-${k}" data-in="rtres" data-k="${k}" ${R.res[k] ? 'checked' : ''}> <i class="dot ${k}"></i> ${E.RN[k]}</label>`).join(' ')}</span>
+  <label for="rt-keep">Riserva (% magazzino)</label><input type="number" id="rt-keep" min="0" max="100" data-in="rtnum" data-k="keep" value="${R.keep}" style="width:90px">
+  <label for="rt-every">Ogni (ore)</label><input type="number" id="rt-every" min="1" max="168" data-in="rtnum" data-k="every" value="${R.every}" style="width:90px">
+  <label for="rt-min">Carico minimo</label><input type="number" id="rt-min" min="0" data-in="rtnum" data-k="min" value="${R.min}" style="width:120px">
+  <label for="rt-ship">Navi</label><select id="rt-ship" data-in="rtship">${[['auto', 'Automatico (grandi poi piccole)'], ['n_cp', 'Solo Cargo grandi'], ['n_cl', 'Solo Cargo piccoli']].map(x => `<option value="${x[0]}" ${R.ship === x[0] ? 'selected' : ''}>${x[1]}</option>`).join('')}</select></div>
+  <p><button class="btn" data-act="rtadd" ${pls.length < 2 ? 'disabled' : ''}>Crea rotta</button> <span class="dim">${routes.length}/${E.ROUTE_MAX} rotte</span></p></div>`;
+  const list = routes.length ? `<div class="panel"><h2>ROTTE ATTIVE</h2><div class="tw"><table><tr><th>STATO</th><th>ROTTA</th><th>RISORSE</th><th>RISERVA</th><th>OGNI</th><th>PROSSIMA</th><th>VIAGGI</th><th>TRASPORTATO</th><th>ULTIMO ESITO</th><th></th></tr>${routes.map(r => {
+    const a = E.planetById(st, r.from), b = E.planetById(st, r.to);
+    return `<tr><td><b class="${r.on ? 'good' : 'dim'}">${r.on ? 'ATTIVA' : 'IN PAUSA'}</b></td><td>${a ? label(a) : '?'} → ${b ? label(b) : '?'}</td><td>${r.res.map(k => `<i class="dot ${k}" title="${E.RN[k]}"></i>`).join(' ')}</td><td>${r.keep}%</td><td>${r.every} h</td><td>${r.on ? dur(Math.max(0, r.next - st.t)) : '—'}</td><td>${r.trips}</td><td>${RES.map(k => fmt(r.moved[k])).join(' / ')}<br><span class="dim">carburante ${fmt(r.fuel)}</span></td><td class="${r.last ? (r.last.ok ? 'good' : 'warn') : 'dim'}">${r.last ? esc(r.last.text) : 'in attesa della prima partenza'}</td><td><button class="btn sm ghost" data-act="rttog" data-id="${r.id}">${r.on ? 'Pausa' : 'Attiva'}</button> <button class="btn sm ghost" data-act="rtnow" data-id="${r.id}">Parti ora</button> <button class="btn sm ghost" data-act="rtdel" data-id="${r.id}">Elimina</button></td></tr>`;
+  }).join('')}</table></div><p class="dim">Il carico minimo evita viaggi quasi vuoti. Se il magazzino di destinazione è pieno, la rotta aspetta. Le navi tornano a casa da sole e ripartono al giro successivo.</p></div>` : `<div class="panel"><h2>ROTTE ATTIVE</h2><p class="dim">Nessuna rotta. Creane una qui sopra per spostare in automatico le risorse in eccesso, per esempio dalle colonie che producono molto alla capitale che costruisce.</p></div>`;
+  return `<div class="cols">${form}</div>${list}`;
+}
 function colTab() {
   let rows = colRows();
   const nIdle = rows.filter(x => x.idle).length, nDng = rows.filter(x => x.rk[2] < 2).length;
@@ -491,7 +512,7 @@ function empTab() {
 }
 
 /* ---------- render ---------- */
-const TAB_FN = { col: colTab, mkt: mktTab, camp: campTab, ach: achTab, thr: thrTab, over: overTab, build: buildTab, res: resTab, yard: () => unitTab(E.YARD_IDS, 'CANTIERE SPAZIALE'), def: () => unitTab(E.DEF_IDS, 'DIFESE PLANETARIE'), fleet: fleetTab, map: mapTab, rep: repTab, emp: empTab };
+const TAB_FN = { rte: routesTab, col: colTab, mkt: mktTab, camp: campTab, ach: achTab, thr: thrTab, over: overTab, build: buildTab, res: resTab, yard: () => unitTab(E.YARD_IDS, 'CANTIERE SPAZIALE'), def: () => unitTab(E.DEF_IDS, 'DIFESE PLANETARIE'), fleet: fleetTab, map: mapTab, rep: repTab, emp: empTab };
 function renderMain() {
   const a = document.activeElement, id = a && a.id, ss = a && a.selectionStart;
   if (ui.tab === 'rep') ui.seen = st.reports.length ? st.reports[0].id : ui.seen;
@@ -525,6 +546,7 @@ const HELP = `<h2>COME SI GIOCA</h2>
 <p><b class="good">Campagna.</b> Elimina tutti gli avamposti di una galassia per liberarla; liberale tutte per vincere e ottenere il punteggio finale.</p>
 <p><b class="good">Difesa di sistema.</b> Ricerca costosa (1,5M metallo, 3M cristallo, 1,5M deuterio, livello unico). Quando in un sistema ogni pianeta è tuo, navi e difese che difendono lì hanno +100% ad attacco, scudi e struttura. Una posizione libera o un avamposto pirata annulla il bonus.</p>
 <p><b class="good">Pirati diversi.</b> Razziatori (equilibrati), Predoni di deuterio (più deboli ma raid frequenti che rubano soprattutto carburante) e Fortezze (molto forti, bottino doppio e taglia tripla).</p>
+<p><b class="good">Rotte commerciali.</b> Nella scheda Rotte scegli origine, destinazione, risorse, riserva da lasciare nel magazzino e ogni quante ore partire: le navi da carico portano da sole l'eccedenza (fino a riempire il destinatario) e tornano a casa. Ogni viaggio consuma deuterio dall'origine.</p>
 <p><b class="good">Spedizioni.</b> Nella scheda Flotte scegli la missione Spedizione e un punto di spazio libero: la flotta esplora e torna con un esito casuale (giacimenti, navi abbandonate, dati scientifici, mercanti, mappe di avamposti, ma anche tempeste, imboscate pirata e, raramente, un buco nero). Porta navi da carico per i ritrovamenti e navi da guerra come scorta. Esplorare lo stesso sistema più volte in 48 ore rende meno. L'Astrofisica aumenta le spedizioni contemporanee e i ritrovamenti.</p>
 <p><b class="good">Achievement.</b> 75 traguardi in quattro categorie (bronzo, argento, oro, platino). Ogni achievement dà un premio in risorse da riscuotere sulla colonia selezionata. La barra mostra il grado: Bronzo a 12 sbloccati, Argento a 25, Oro a 38, Platino a 50.</p>
 <p><b class="good">Scorciatoie.</b> 1-9 e 0 cambiano scheda, [ e ] cambiano colonia, P pausa, ? aiuto. La scheda Minacce mostra il rischio di ogni colonia. In Impero puoi accodare edifici e unità su tutte le colonie.</p>
@@ -579,6 +601,10 @@ function act(a, d, el) {
     case 'colnone': ui.cs = {}; return renderMain();
     case 'coldng': ui.cs = {}; for (const x of colRows()) if (x.rk[2] < 2) ui.cs[x.p.id] = true; return renderMain();
     case 'colsort': ui.colSort = d.k; return renderMain();
+    case 'rtadd': { const R = ui.rt; r = E.routeAdd(st, { from: R.from, to: R.to, res: RES.filter(k => R.res[k]), keep: R.keep, every: R.every, min: R.min, ship: R.ship }); if (!r.ok) toast(r.err, true); else toast('Rotta creata: la prima partenza è tra un minuto'); return renderMain(); }
+    case 'rttog': { const x = (st.routes || []).find(q => q.id === +d.id); if (x) E.routeSet(st, x.id, { on: !x.on }); return renderMain(); }
+    case 'rtnow': { const x = (st.routes || []).find(q => q.id === +d.id); if (x) { r = E.routeRun(st, x); toast(r.ok ? 'Navi in partenza' : r.err, !r.ok); st.ver++; } return renderAll(); }
+    case 'rtdel': E.routeDel(st, +d.id); return renderMain();
     case 'colflt': ui.colFlt = d.k; return renderMain();
     case 'trpct': ui.tr.amt = Math.max(1, Math.floor(pl.res[ui.tr.give] * (+d.p) / 100)); return renderMain();
     case 'trade': r = E.trade(st, pl.id, ui.tr.give, ui.tr.get, ui.tr.amt); if (!r.ok) toast(r.err, 1); else toast(`Scambio concluso: +${fmt(r.got)} ${E.RN[ui.tr.get].toLowerCase()}`); return renderAll();
@@ -613,6 +639,7 @@ document.addEventListener('input', e => {
   else if (k === 'ft') { F[t.dataset.k] = Math.floor(+t.value) || 1; updFleetSummary(); }
   else if (k === 'fcargo') { F.cargo[t.dataset.k] = Math.max(0, Math.floor(+t.value) || 0); updFleetSummary(); }
   else if (k === 'rename') { pl.name = t.value.slice(0, 22) || pl.name; renderSide(); }
+  else if (k === 'rtnum') { ui.rt[t.dataset.k] = Math.max(0, Math.floor(+t.value) || 0); }
   else if (k === 'tramt') { ui.tr.amt = Math.max(1, Math.floor(+t.value) || 1); const q = $('#trq'); if (q) q.textContent = fmt(E.tradeQuote(st, ui.tr.give, ui.tr.get, ui.tr.amt)); }
 });
 document.addEventListener('change', e => {
@@ -622,6 +649,10 @@ document.addEventListener('change', e => {
   else if (k === 'fjt') F.jt = +t.value;
   else if (k === 'fspd') { F.spd = +t.value; updFleetSummary(); }
   else if (k === 'fpick') { if (!t.value) return; const parts = t.value.split(':'), [g, s, p] = parts.slice(0, 3).map(Number), x = parts[3]; F.g = g; F.s = s; F.p = p; F.m = x === 'm'; const ts = E.tileState(st, g, s, p); F.type = x === 'd' ? 'recycle' : ts === 'pirate' ? (F.type === 'spy' ? 'spy' : 'attack') : ts === 'free' ? 'colonize' : 'transport'; prefill(F.type); renderMain(); }
+  else if (k === 'rtfrom') { ui.rt.from = +t.value; renderMain(); }
+  else if (k === 'rtto') ui.rt.to = +t.value;
+  else if (k === 'rtship') ui.rt.ship = t.value;
+  else if (k === 'rtres') ui.rt.res[t.dataset.k] = t.checked ? 1 : 0;
   else if (k === 'masssel') ui.massSel = t.value;
   else if (k === 'masslvl') ui.massLvl = Math.max(1, Math.min(60, Math.floor(+t.value) || 1));
   else if (k === 'massq') ui.massQ = Math.max(1, Math.min(5000, Math.floor(+t.value) || 1));

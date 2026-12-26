@@ -345,5 +345,24 @@ st.tech.tpl = 0; E.advance(st, st.t + 1); const m0 = E.rates(st, h).ph.m; st.tec
   ok(ten > four * 1.5, `Fuoco rapido ×10 colpisce più di ×4 (${ten.toFixed(1)} contro ${four.toFixed(1)} caccia distrutti in media)`);
 }
 
+/* ---- rotte commerciali automatiche ---- */
+{
+  const mk = () => { const st = E.newGame(61), h = st.planets[0]; h.b.sm = 4; h.b.sc = 4; h.b.sd = 4; h.res = { m: 9e5, c: 5e5, d: 3e5 }; h.fleet.n_cp = 30; h.fleet.n_cl = 10; E.advance(st, 10);
+    const c = Object.assign({}, JSON.parse(JSON.stringify(h)), { id: 50, p: 7, name: 'Beta', b: { sm: 8, sc: 8, sd: 8 }, bq: [], sq: [], res: { m: 0, c: 0, d: 0 }, fleet: {}, def: {}, cmd: undefined }); st.planets.push(c); return [st, h, c]; };
+  { const [st, h, c] = mk();
+    ok(!E.routeAdd(st, { from: h.id, to: h.id, res: ['m'] }).ok && !E.routeAdd(st, { from: h.id, to: 50, res: [] }).ok && !E.routeAdd(st, { from: h.id, to: 999, res: ['m'] }).ok, 'Rotta: validazione');
+    const r = E.routeAdd(st, { from: h.id, to: 50, res: ['m', 'c', 'd'], keep: 20, every: 4, min: 1000 }).r;
+    E.advance(st, st.t + 100); ok(r.trips === 1 && st.missions.some(m => m.type === 'transport') && r.last.ok, 'Rotta: prima partenza automatica');
+    const sent = st.missions.find(m => m.type === 'transport').cargo; ok(sent.m > 0 && sent.d > 0 && h.res.d < 3e5 - sent.d, 'Rotta: carico e consumo di deuterio dal pianeta di origine');
+    const keepM = h.res.m; E.advance(st, st.t + 3600 * 3); ok(r.trips === 1, 'Rotta: non parte prima di X ore');
+    E.advance(st, st.t + 3600 * 12); ok(r.trips >= 2 && c.res.m > 10000 && h.res.m >= 0.2 * 5000 * Math.floor(2.5 * Math.exp(20 * 4 / 33)) - 1, 'Rotta: ripartenze periodiche e riserva rispettata');
+    E.advance(st, st.t + 86400 * 5); const cap = 5000 * Math.floor(2.5 * Math.exp(20 * 8 / 33)); ok(c.res.m <= cap * 1.02, 'Rotta: non riempie oltre il magazzino di destinazione'); }
+  { const [st, h, c] = mk(); const r = E.routeAdd(st, { from: h.id, to: 50, res: ['m'], keep: 90, every: 1, min: 1000 }).r; h.res.m = 1000; E.advance(st, st.t + 200); ok(r.trips === 0 && !r.last.ok && /eccedenza|Carico/.test(r.last.text), 'Rotta: senza eccedenza non parte: ' + r.last.text); }
+  { const [st, h, c] = mk(); h.fleet = {}; const r = E.routeAdd(st, { from: h.id, to: 50, res: ['m'], keep: 10, every: 1, min: 1000 }).r; E.advance(st, st.t + 200); ok(r.trips === 0 && /nave/i.test(r.last.text), 'Rotta: senza navi da carico non parte'); h.fleet.n_cp = 5; E.advance(st, st.t + 4000); ok(r.trips === 1, 'Rotta: riparte quando le navi sono tornate disponibili'); }
+  { const [st, h, c] = mk(); const r = E.routeAdd(st, { from: h.id, to: 50, res: ['d'], keep: 0, every: 1, min: 100 }).r; h.res.d = 5; E.advance(st, st.t + 200); ok(r.trips === 0 && /Deuterio|eccedenza|Carico/.test(r.last.text), 'Rotta: senza deuterio per il carburante non parte'); }
+  { const [st, h, c] = mk(); const r = E.routeAdd(st, { from: h.id, to: 50, res: ['m'], keep: 10, every: 1, min: 1000 }).r; E.routeSet(st, r.id, { on: false }); E.advance(st, st.t + 7200); ok(r.trips === 0, 'Rotta in pausa: non parte'); E.routeSet(st, r.id, { on: true }); E.advance(st, st.t + 7200); ok(r.trips >= 1, 'Rotta riattivata: riparte'); E.routeDel(st, r.id); ok(st.routes.length === 0, 'Rotta eliminata'); }
+  { const [st, h, c] = mk(); const r = E.routeAdd(st, { from: h.id, to: 50, res: ['m'], keep: 10, every: 1, min: 1000 }).r; delete st.routes; const old = JSON.parse(JSON.stringify(st)); delete old.rseq; E.advance(old, old.t + 86400); ok(true, 'Partita senza rotte: advance non fallisce'); }
+}
+
 console.log(fail ? `\n${fail} CONTROLLI FALLITI` : '\nTutti i controlli superati');
 process.exit(fail ? 1 : 0);
