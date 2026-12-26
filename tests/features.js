@@ -110,24 +110,24 @@ st.tech.tpl = 0; E.advance(st, st.t + 1); const m0 = E.rates(st, h).ph.m; st.tec
 /* ---- achievement ---- */
 {
   const tiers = t => E.ACH.filter(a => a[1] === t).length;
-  ok(E.ACH.length === 75 && tiers('bronze') === 22 && tiers('silver') === 23 && tiers('gold') === 19 && tiers('platinum') === 11, '75 achievement: 22 bronzo, 23 argento, 19 oro, 11 platino');
-  ok(new Set(E.ACH.map(a => a[0])).size === 75, 'ID degli achievement univoci');
-  ok(E.ACH_RANKS.map(r => r[2]).join() === '18,38,57,75', 'Soglie dei gradi 18/38/57/75');
+  ok(E.ACH.length === 85 && tiers('bronze') === 26 && tiers('silver') === 27 && tiers('gold') === 21 && tiers('platinum') === 11, '85 achievement: 26 bronzo, 27 argento, 21 oro, 11 platino');
+  ok(new Set(E.ACH.map(a => a[0])).size === 85, 'ID degli achievement univoci');
+  ok(E.ACH_RANKS.map(r => r[2]).join() === '20,43,65,85', 'Soglie dei gradi 20/43/65/85');
   const sa = E.newGame(11); ok(E.achCheck(sa).length === 0, 'Nessun achievement a inizio partita');
   sa.planets[0].b.bm = 1; sa.stats.kills = 1; const f = E.achCheck(sa);
   ok(f.includes('a01') && f.includes('a08') && !f.includes('a24'), 'Sblocco di Si comincia e Primo sangue');
   ok(E.achCheck(sa).length === 0, 'Un achievement si sblocca una sola volta');
   sa.planets[0].b.bm = 0; ok(E.achStatus(sa).find(x => x.id === 'a01').done, 'Un achievement sbloccato resta tale');
-  const sb = E.newGame(12); sb.stats = { events: 200, choices: 60, luck: 20, trades: 99, tradedV: 2e6, flawless: 1, maxKillLv: 14, tripleDay: 1, spies: 40, built: 999, kills: 99, raidsRepelled: 150, transports: 1, recycled: 1e6, scans: 99, jumps: 99, fortKills: 9 }; sb.spent = 1e9; sb.tech = {}; for (const k in E.TECH) sb.tech[k] = 20;
+  const sb = E.newGame(12); sb.stats = { events: 200, choices: 60, luck: 20, trades: 99, tradedV: 2e6, flawless: 1, maxKillLv: 14, tripleDay: 1, spies: 40, built: 999, kills: 99, raidsRepelled: 150, transports: 1, recycled: 1e6, scans: 99, jumps: 99, fortKills: 9, ruinsDone: 9, contracts: 40, relics: 12, dismantled: 20 }; sb.spent = 1e9; sb.tech = {}; for (const k in E.TECH) sb.tech[k] = 20;
   for (let i = 0; i < 25; i++) sb.planets.push(Object.assign({}, sb.planets[0], { id: 100 + i, b: Object.assign({}, sb.planets[0].b), fleet: {}, def: {} }));
   const pm = Object.assign({}, sb.planets[0], { id: 200, moon: true, b: {}, fleet: {}, def: {} }); sb.planets.push(pm);
   for (const k in E.BLD) sb.planets[0].b[k] = 30; sb.planets[0].fleet = { n_dst: 1, n_bc: 10 }; sb.planets[0].def = { d_rl: 10 }; sb.t = 20 * 86400;
   const KS = ['terra', 'ocean', 'desert', 'lava', 'ice', 'gas']; let ci = 0;
-  for (const p of sb.planets) { if (p.moon) continue; p.kind = KS[ci % 6]; p.b = {}; for (const k in E.BLD) p.b[k] = 30; p.b.bs = 80; if (ci < 12) p.cmd = { t: 'eng', lv: 1 }; if (p.kind === 'ice') p.res.d = 2e5; ci++; }
+  for (const p of sb.planets) { if (p.moon) continue; p.kind = KS[ci % 6]; p.b = {}; for (const k in E.BLD) p.b[k] = 30; p.b.bs = 80; if (ci < 12) p.cmd = { t: 'eng', lv: 1, xp: ci === 0 ? 5000 : 0 }; if (p.kind === 'ice') p.res.d = 2e5; ci++; }
   sb.planets.filter(p => p.moon).forEach(p => { p.parent = sb.planets[3].id; });
   for (const par of [0, 3, 4]) sb.planets.push(Object.assign({}, pm, { id: 300 + par, parent: sb.planets[par].id }));
   sb.camp = { lib: { 1: 30 * 86400, 2: 40 * 86400, 3: 50 * 86400 }, won: 100 * 86400, cols: 20, k: {} };
-  E.achCheck(sb); E.achCheck(sb); const miss = E.ACH.filter(a => sb.ach[a[0]] == null).map(a => a[0]); ok(Object.keys(sb.ach).length === 75, 'Con una partita al massimo si sbloccano tutti i 75 (inclusa Leggenda)' + (miss.length ? ' manca: ' + miss : ''));
+  E.achCheck(sb); E.achCheck(sb); const miss = E.ACH.filter(a => sb.ach[a[0]] == null).map(a => a[0]); ok(Object.keys(sb.ach).length === 85, 'Con una partita al massimo si sbloccano tutti gli 85 (inclusa Leggenda)' + (miss.length ? ' manca: ' + miss : ''));
 }
 
 /* ---- premi achievement ---- */

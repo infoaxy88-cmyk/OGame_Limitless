@@ -1266,7 +1266,7 @@ const ACH = [
   ['a47', 'platinum', 'Grande impero', 'Possiedi 20 colonie.', st => colonyCount(st), 20],
   ['a48', 'platinum', 'Frontiera pulita', 'Eradica 40 avamposti pirata.', st => sx(st, 'kills'), 40],
   ['a49', 'platinum', 'Magnate galattico', 'Spendi 100.000.000 di risorse.', st => st.spent, 1e8],
-  ['a50', 'platinum', 'Leggenda', 'Ottieni tutti gli altri 74 achievement.', st => Object.keys(st.ach || {}).filter(k => k !== 'a50').length, 74],
+  ['a50', 'platinum', 'Leggenda', 'Ottieni tutti gli altri 84 achievement.', st => Object.keys(st.ach || {}).filter(k => k !== 'a50').length, 84],
   /* eventi */
   ['a51', 'bronze', 'Notizie dallo spazio', 'Vivi 10 eventi casuali.', st => sx(st, 'events') + sx(st, 'choices'), 10],
   ['a52', 'silver', 'Cronista', 'Vivi 50 eventi casuali.', st => sx(st, 'events') + sx(st, 'choices'), 50],
@@ -1298,8 +1298,18 @@ const ACH = [
   ['a73', 'platinum', 'Sapere completo', 'Ricerca almeno un livello di ogni tecnologia.', st => Object.keys(TECH).filter(k => (st.tech[k] || 0) > 0).length, Object.keys(TECH).length],
   ['a74', 'silver', 'Occhio di falco', 'Spia o scansiona avamposti 30 volte in totale.', st => sx(st, 'spies') + sx(st, 'scans'), 30],
   ['a75', 'gold', 'Mondo vasto', 'Porta una colonia a 250 campi con il Terraformatore.', st => Math.max(0, ...st.planets.filter(p => !p.moon).map(p => fieldsOf(p))), 250],
+  ['a76', 'bronze', 'Archeologo', 'Esplora una rovina antica.', st => sx(st, 'ruinsDone'), 1],
+  ['a77', 'silver', 'Cacciatore di rovine', 'Esplora 5 rovine antiche con successo.', st => sx(st, 'ruinsDone'), 5],
+  ['a78', 'bronze', 'Primo incarico', 'Completa un contratto della bacheca.', st => sx(st, 'contracts'), 1],
+  ['a79', 'silver', 'Professionista', 'Completa 10 contratti.', st => sx(st, 'contracts'), 10],
+  ['a80', 'gold', 'Re della bacheca', 'Completa 30 contratti.', st => sx(st, 'contracts'), 30],
+  ['a81', 'bronze', 'Collezionista', 'Trova 3 reliquie.', st => sx(st, 'relics'), 3],
+  ['a82', 'silver', 'Museo personale', 'Trova 10 reliquie.', st => sx(st, 'relics'), 10],
+  ['a83', 'silver', 'Veterano al comando', 'Porta un comandante al grado Veterano.', st => Math.max(0, ...st.planets.map(p => p.cmd ? cmdRank(p) : 0)) >= 3 ? 1 : 0, 1],
+  ['a84', 'gold', 'Maestro d\'armi', 'Porta un comandante al grado Maestro.', st => Math.max(0, ...st.planets.map(p => p.cmd ? cmdRank(p) : 0)) >= 4 ? 1 : 0, 1],
+  ['a85', 'bronze', 'Demolitore', 'Smantella edifici 10 volte.', st => sx(st, 'dismantled'), 10],
 ];
-const ACH_RANKS = [['bronze', 'Bronzo', 18], ['silver', 'Argento', 38], ['gold', 'Oro', 57], ['platinum', 'Platino', 75]];
+const ACH_RANKS = [['bronze', 'Bronzo', 20], ['silver', 'Argento', 43], ['gold', 'Oro', 65], ['platinum', 'Platino', 85]];
 const ACH_REWARD = { bronze: [5000, 2500, 1000], silver: [50000, 25000, 10000], gold: [500000, 250000, 100000], platinum: [5000000, 2500000, 1000000] };
 function achReward(id) {
   const a = ACH.find(b => b[0] === id); if (!a) return [0, 0, 0];
