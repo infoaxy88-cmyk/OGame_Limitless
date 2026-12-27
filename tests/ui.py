@@ -33,13 +33,21 @@ with sync_playwright() as p:
     pg.evaluate("__game.act('tab',{id:'col'})"); pg.click('.crow input[type=checkbox]'); ok(pg.evaluate("Object.values(__game.ui.cs).some(Boolean)"), 'Selezione di una colonia nella vista Colonie')
     pg.evaluate("__game.ui.cs={}")
     pg.set_viewport_size({'width': 400, 'height': 800})
-    for t in ['over', 'build', 'res', 'yard', 'def', 'fleet', 'map', 'thr', 'rep', 'emp', 'col', 'rte', 'rel', 'ctr', 'mkt', 'camp', 'ach']:
+    for t in ['over', 'build', 'res', 'yard', 'def', 'fleet', 'map', 'thr', 'rep', 'emp', 'col', 'rte', 'rel', 'ctr', 'sim', 'mkt', 'camp', 'ach']:
         pg.evaluate(f"__game.act('tab',{{id:'{t}'}})"); ok(pg.evaluate("document.documentElement.scrollWidth") <= 400, f'Nessuno scorrimento orizzontale a 400px: {t}')
     pg.evaluate("()=>{const h=__game.st().planets[0];h.b.bm=5;h.res={m:9e5,c:5e5,d:3e5};__game.act('tab',{id:'build'})}")
     ok('Tutte' not in pg.evaluate("[...document.querySelectorAll('#main button')].map(b=>b.textContent).join('|')"), 'Edifici: bottone Tutte rimosso')
     pg.evaluate("__game.act('dis',{id:'bm'},null)"); ok(pg.evaluate("__game.st().planets[0].b.bm") == 5, 'Smantella: serve la conferma')
     pg.evaluate("__game.act('dis',{id:'bm'},null)"); ok(pg.evaluate("__game.st().planets[0].b.bm") == 4, 'Smantella: livello ridotto dopo conferma')
     pg.evaluate("__game.act('tab',{id:'ctr'})"); ok('BACHECA' in pg.inner_text('#main'), 'Scheda Contratti visibile')
+    pg.evaluate("()=>{const st=__game.st(),h=st.planets[0];h.fleet.n_bc=15;h.fleet.n_cr=10;const o=Object.values(st.outposts)[0];st.reports.unshift({id:9001,kind:'spy',ok:'neutral',title:'Spionaggio test',t:st.t,lines:['x'],intel:{t:st.t,level:o.level,key:o.key,fleet:{n_fl:12},def:{d_rl:20},}});__game.act('tab',{id:'rep'});}")
+    pg.evaluate("()=>{__game.ui.open[9001]=true;__game.renderAll()}")
+    ok(pg.evaluate("[...document.querySelectorAll('#main [data-act=simspy]')].length") >= 1, 'Rapporto di spionaggio: bottone SIMULA')
+    pg.evaluate("document.querySelector('#main [data-act=simspy]').click()")
+    ok(pg.evaluate("document.querySelector('#sim-d-d_rl').value") == '20' and pg.evaluate("document.querySelector('#sim-d-n_fl').value") == '12', 'Simulatore: difensore precaricato dallo spionaggio')
+    ok(pg.evaluate("document.querySelector('#sim-a-n_bc').value") == '15', 'Simulatore: attaccante precaricato con la flotta del pianeta')
+    pg.evaluate("document.querySelector('[data-act=simrun]').click()")
+    ok('RISULTATO' in pg.inner_text('#main') and 'Vittoria attaccante' in pg.inner_text('#main'), 'Simulatore: risultato mostrato')
     pg.evaluate("()=>{const st=__game.st(),h=st.planets[0];h.fleet.n_cl=20;h.res={m:9e6,c:9e6,d:9e6};__game.act('tab',{id:'fleet'});__game.F.ships={n_cl:20};__game.F.cargo={m:0,c:0,d:0};__game.F.type='transport';__game.act('fcargomax',{k:'d'},null)}")
     r = pg.evaluate("()=>{const st=__game.st(),F=__game.F,E=__game.E,h=st.planets[0];const fi=E.flightInfo(st,{n_cl:20},h,{g:F.g,s:F.s,p:F.p},F.spd);__game.act('fcargomax',{k:'m'},null);return [fi.cap,F.cargo.d,F.cargo.m,fi.fuel]}")
     ok(r[1] + r[2] <= r[0] and r[1] > 0 and r[2] == r[0] - r[1], 'Carico: MAX per risorsa riempie fino alla capacità ' + str(r))
@@ -64,7 +72,7 @@ with sync_playwright() as p:
     pg2.add_init_script('if(!sessionStorage.getItem("seeded")){sessionStorage.setItem("seeded","1");localStorage.setItem("frontiera-stellare-v1",' + json.dumps(old) + ')}'); pg2.goto('file://' + page); pg2.wait_for_timeout(600)
     ok(pg2.evaluate("__game.st().t") > 1000, 'Salvataggio vecchio: caricato davvero (non una nuova partita)')
     pg2.evaluate("()=>{const E=__game.E,st=__game.st();E.advance(st,st.t+86400);__game.renderAll()}")
-    for t in ['over', 'build', 'emp', 'col', 'rte', 'rel', 'ctr', 'camp', 'mkt', 'map']:
+    for t in ['over', 'build', 'emp', 'col', 'rte', 'rel', 'ctr', 'sim', 'camp', 'mkt', 'map']:
         pg2.evaluate(f"__game.act('tab',{{id:'{t}'}})")
     pg2.evaluate("__game.act('tab',{id:'over'})")
     ok(not errs2, 'Salvataggio vecchio: nessun errore JavaScript ' + str(errs2))

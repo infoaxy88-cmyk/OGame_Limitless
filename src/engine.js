@@ -489,6 +489,20 @@ function battle(A, D, rn) {
   const winner = a.length && !d.length ? 'a' : d.length && !a.length ? 'd' : 'draw';
   return { winner, rounds: r, a0, d0, aL: cnt(a), dL: cnt(d) };
 }
+/* simulatore: n battaglie con un generatore a parte (non tocca lo stato di gioco) */
+function simulate(A, D, runs, seed) {
+  runs = Math.max(1, Math.min(300, runs || 100)); let x = (seed || 12345) >>> 0;
+  const rn = () => { x = (x + 0x6D2B79F5) >>> 0; let t = x; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const out = { runs, a: 0, d: 0, draw: 0, aLeft: {}, dLeft: {}, aLostV: 0, dLostV: 0, rounds: 0, sample: null };
+  for (let i = 0; i < runs; i++) {
+    const r = battle({ units: A.units, tech: A.tech, mul: A.mul || 1 }, { units: D.units, tech: D.tech, mul: D.mul || 1 }, rn);
+    out[r.winner === 'a' ? 'a' : r.winner === 'd' ? 'd' : 'draw']++; out.rounds += r.rounds;
+    for (const id in r.aL) out.aLeft[id] = (out.aLeft[id] || 0) + r.aL[id] / runs;
+    for (const id in r.dL) out.dLeft[id] = (out.dLeft[id] || 0) + r.dL[id] / runs;
+    out.aLostV += valueOf(lost(r.a0, r.aL)) / runs; out.dLostV += valueOf(lost(r.d0, r.dL)) / runs; if (i === 0) out.sample = r;
+  }
+  out.rounds /= runs; out.a0 = out.sample.a0; out.d0 = out.sample.d0; return out;
+}
 const valueOf = o => { let v = 0; for (const id in o) v += o[id] * (UNITS[id].cost[0] + UNITS[id].cost[1] + UNITS[id].cost[2]); return v; };
 const lost = (s, l) => { const o = {}; for (const id in s) { const x = s[id] - (l[id] || 0); if (x > 0) o[id] = x; } return o; };
 const playerTech = st => ({ w: st.tech.twe || 0, s: st.tech.tsh || 0, a: st.tech.tar || 0 });
@@ -1521,7 +1535,7 @@ function empireTotals(st) {
 
 const api = {
   H, NG, NS, NP, RES, RN, BLD, TECH, SHIP, DEF, UNITS, SHIP_IDS, DEF_IDS, nameOf, newGame, advance, worldAt, tileState, dist, key,
-  planetById, planetAt, moonOf, RELIC, RAR, CMD_TRAITS, CMD_RANKS, CMD_RANK_XP, cmdRank, cmdL, cmdName, cmdTraitOf, cmdXp, dismantleInfo, dismantle, ctProg, ctAccept, ctAbandon, ctDeliver, ctGen, ctStep, ctCheck, CT_ACTIVE, ruinsOf, ruinSpawn, RUIN_MAX, relSt, relSlots, relVal, relBonus, relGive, relEquip, relUnequip, priceOf, mkMul, routeAdd, routeSet, routeDel, routeRun, ROUTE_MAX, expSlots, empireMalus, EXP_OUT, EXP_AMBUSH, createMoon, PHALANX_COST, jgCooldown, phalanxRange, KINDFX, kindFx, MOONFX, moonType, phalanxCost, colonyCount, fieldsOf, usedFields, TUNE, CMD, CMD_MAX, cmdSlots, cmdCount, cmdCost, cmdHire, cmdPromote, cmdDismiss, EVT, CHOICE_DEF, mkChoice, choiceView, evChoose, evActive, runEvent, PRICE, tradeFee, tradeQuote, trade, campInfo, campCheck, finalScore, sampleHist, RESPAWN_P, satEnergy, labPower, SAT, SAT_IDS, YARD_IDS, MOON, MOON_B, MOON_ONLY, DRIVE_BONUS, PHALANX_COST, buildAllowed, moonInfo, buildMoon, phalanxScan, phalanxRange, jumpFleet, jgCooldown, rates, energyInfo, solarNeeded, energyUse, energyGen, fusionDeut, capOf, empireFactor, labLevel, buildInfo, enqueueBuild, cancelBuild, systemInfo, defenseMul, ACH, ACH_RANKS, ACH_REWARD, achReward, achClaim, achStatus, achCheck, massBuild, massBuildTo, massUnit, OTYPE, baseOf, researchInfo, enqueueResearch, cancelResearch,
+  planetById, planetAt, moonOf, RELIC, RAR, simulate, playerTech, admMul, CMD_TRAITS, CMD_RANKS, CMD_RANK_XP, cmdRank, cmdL, cmdName, cmdTraitOf, cmdXp, dismantleInfo, dismantle, ctProg, ctAccept, ctAbandon, ctDeliver, ctGen, ctStep, ctCheck, CT_ACTIVE, ruinsOf, ruinSpawn, RUIN_MAX, relSt, relSlots, relVal, relBonus, relGive, relEquip, relUnequip, priceOf, mkMul, routeAdd, routeSet, routeDel, routeRun, ROUTE_MAX, expSlots, empireMalus, EXP_OUT, EXP_AMBUSH, createMoon, PHALANX_COST, jgCooldown, phalanxRange, KINDFX, kindFx, MOONFX, moonType, phalanxCost, colonyCount, fieldsOf, usedFields, TUNE, CMD, CMD_MAX, cmdSlots, cmdCount, cmdCost, cmdHire, cmdPromote, cmdDismiss, EVT, CHOICE_DEF, mkChoice, choiceView, evChoose, evActive, runEvent, PRICE, tradeFee, tradeQuote, trade, campInfo, campCheck, finalScore, sampleHist, RESPAWN_P, satEnergy, labPower, SAT, SAT_IDS, YARD_IDS, MOON, MOON_B, MOON_ONLY, DRIVE_BONUS, PHALANX_COST, buildAllowed, moonInfo, buildMoon, phalanxScan, phalanxRange, jumpFleet, jgCooldown, rates, energyInfo, solarNeeded, energyUse, energyGen, fusionDeut, capOf, empireFactor, labLevel, buildInfo, enqueueBuild, cancelBuild, systemInfo, defenseMul, ACH, ACH_RANKS, ACH_REWARD, achReward, achClaim, achStatus, achCheck, massBuild, massBuildTo, massUnit, OTYPE, baseOf, researchInfo, enqueueResearch, cancelResearch,
   unitInfo, unitCost, maxAffordable, enqueueUnit, cancelUnit, flightInfo, sendFleet, recall, maxSlots, usedSlots, shipSpeed, capacity,
   pirateBase, pirateCap, reachOf, threats, empireTotals, score, reqList, battle, canPay, valueOf,
 };

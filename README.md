@@ -154,3 +154,7 @@ Ogni comandante ha nome, XP e gradi (Recluta → Leggenda, +8% all'effetto per g
 ## Smantellamento
 
 Negli Edifici il pulsante «Smantella» (con conferma) riduce di un livello una struttura al 10% del costo di quel livello.
+
+## Simulatore di battaglia
+
+La scheda Simulatore lancia 100 battaglie di prova senza spendere nulla e senza toccare la partita: mostra le percentuali di vittoria, la durata media, le perdite e i superstiti medi. Si possono impostare unità e tecnologie di entrambi i lati. Dal rapporto di spionaggio di un avamposto il bottone «Simula» apre il simulatore con il difensore già impostato (flotta, difese e tecnologie rilevate; se le tecnologie non sono note vengono stimate dal livello) e con la tua flotta del pianeta selezionato.

@@ -468,5 +468,17 @@ st.tech.tpl = 0; E.advance(st, st.t + 1); const m0 = E.rates(st, h).ph.m; st.tec
   JSON.parse(JSON.stringify(x));
 }
 
+/* ---- simulatore ---- */
+{
+  const x = E.newGame(99), r0 = x.rs, t0 = x.t, tech = { w: 0, s: 0, a: 0 };
+  const A = { units: { n_bc: 20 }, tech, mul: 1 }, D = { units: { d_rl: 5 }, tech };
+  const s1 = E.simulate(A, D, 50, 7), s2 = E.simulate(A, D, 50, 7);
+  ok(x.rs === r0 && x.t === t0, 'Simulatore: non tocca lo stato di gioco');
+  ok(s1.a + s1.d + s1.draw === 50 && s1.a > 45, 'Simulatore: flotta forte contro poche difese vince (' + s1.a + '/50)');
+  ok(JSON.stringify(s1) === JSON.stringify(s2), 'Simulatore: deterministico con lo stesso seme');
+  const w = E.simulate({ units: { n_fl: 3 }, tech, mul: 1 }, { units: { d_gc: 10 }, tech }, 50, 3); ok(w.d > 45, 'Simulatore: pochi caccia perdono contro difese pesanti');
+  const m = E.simulate({ units: { n_bc: 20 }, tech, mul: 2 }, { units: { n_bc: 20 }, tech, mul: 1 }, 60, 5); ok(m.a > 50, 'Simulatore: il moltiplicatore pesa sul risultato');
+}
+
 console.log(fail ? `\n${fail} CONTROLLI FALLITI` : '\nTutti i controlli superati');
 process.exit(fail ? 1 : 0);

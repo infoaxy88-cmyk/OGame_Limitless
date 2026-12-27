@@ -5,7 +5,7 @@ const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || d
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const KIND = { terra: 'Terrestre', ocean: 'Oceanico', desert: 'Desertico', lava: 'Vulcanico', ice: 'Ghiacciato', gas: 'Gassoso', moon: 'Luna' };
 const TYPES = { attack: 'Attacco', spy: 'Spionaggio', colonize: 'Colonizzazione', transport: 'Trasporto', deploy: 'Schieramento', recycle: 'Riciclaggio', expedition: 'Spedizione' };
-const TABS = [['over', 'Panoramica'], ['build', 'Edifici'], ['res', 'Ricerca'], ['yard', 'Cantiere'], ['def', 'Difese'], ['fleet', 'Flotte'], ['map', 'Mappa'], ['thr', 'Minacce'], ['rep', 'Rapporti'], ['emp', 'Impero'], ['col', 'Colonie'], ['rte', 'Rotte'], ['ctr', 'Contratti'], ['rel', 'Reliquie'], ['ach', 'Achievement'], ['mkt', 'Mercato'], ['camp', 'Campagna']];
+const TABS = [['over', 'Panoramica'], ['build', 'Edifici'], ['res', 'Ricerca'], ['yard', 'Cantiere'], ['def', 'Difese'], ['fleet', 'Flotte'], ['map', 'Mappa'], ['thr', 'Minacce'], ['rep', 'Rapporti'], ['emp', 'Impero'], ['col', 'Colonie'], ['rte', 'Rotte'], ['ctr', 'Contratti'], ['rel', 'Reliquie'], ['ach', 'Achievement'], ['mkt', 'Mercato'], ['camp', 'Campagna'], ['sim', 'Simulatore']];
 const WAR = ['n_fl', 'n_fp', 'n_cr', 'n_bs', 'n_bc', 'n_bm', 'n_ds', 'n_dst'];
 
 let st, last = Date.now(), lastVer = -1, saveAt = 0, pending = false, pressing = false;
@@ -374,7 +374,7 @@ function repTab() {
   const list = st.reports.filter(r => ui.repF === 'all' || r.kind === ui.repF);
   if (st.reports.length && !list.length) return bar + '<div class="panel"><p class="dim">Nessun rapporto di questo tipo.</p></div>';
   if (!st.reports.length) return '<div class="panel"><h2>RAPPORTI</h2><p class="dim">Nessun rapporto: spionaggi, battaglie e raid compariranno qui.</p></div>';
-  return bar + list.map(r => { const o = ui.open[r.id]; return `<div class="rep ${r.ok === 'good' ? 'good' : r.ok === 'bad' ? 'bad' : ''}"><button data-act="rep" data-id="${r.id}">${ico(r.kind === 'exp' ? 'tas' : r.kind === 'spy' ? 'tsp' : r.kind === 'raid' ? 'p_ship' : r.kind === 'info' ? 'star' : 'twe', 2)}<span style="flex:1"><b style="font-weight:700">${esc(r.title)}</b> <span class="dim">· ${clock(r.t)}</span></span><span style="font-weight:700">${o ? '–' : '+'}</span></button>${o ? `<div class="bd">${r.lines.map(l => `<p>${esc(l)}</p>`).join('')}${r.det ? battleTable(r.det) : ''}${r.intel ? `<p>${r.intel.fleet ? 'Flotta: ' + shipList(r.intel.fleet) : ''}</p><p>${r.intel.def ? 'Difese: ' + shipList(r.intel.def) : ''}</p>` : ''}</div>` : ''}</div>`; }).join('');
+  return bar + list.map(r => { const o = ui.open[r.id]; return `<div class="rep ${r.ok === 'good' ? 'good' : r.ok === 'bad' ? 'bad' : ''}"><button data-act="rep" data-id="${r.id}">${ico(r.kind === 'exp' ? 'tas' : r.kind === 'spy' ? 'tsp' : r.kind === 'raid' ? 'p_ship' : r.kind === 'info' ? 'star' : 'twe', 2)}<span style="flex:1"><b style="font-weight:700">${esc(r.title)}</b> <span class="dim">· ${clock(r.t)}</span></span><span style="font-weight:700">${o ? '–' : '+'}</span></button>${o ? `<div class="bd">${r.lines.map(l => `<p>${esc(l)}</p>`).join('')}${r.det ? battleTable(r.det) : ''}${r.intel && r.intel.level ? `<p><button class="btn sm" data-act="simspy" data-id="${r.id}">SIMULA</button></p>` : ''}${r.intel ? `<p>${r.intel.fleet ? 'Flotta: ' + shipList(r.intel.fleet) : ''}</p><p>${r.intel.def ? 'Difese: ' + shipList(r.intel.def) : ''}</p>` : ''}</div>` : ''}</div>`; }).join('');
 }
 
 /* ---------- impero ---------- */
@@ -485,6 +485,20 @@ function ctrTab() {
   return `<div class="panel"><h2>BACHECA DEI CONTRATTI · ${C.active.length}/${E.CT_ACTIVE} ATTIVI</h2><p class="dim">Incarichi a tempo con ricompensa in risorse (accreditata sulla capitale). Nuove offerte ogni 12 ore circa, al massimo ${5} aperte. Completati ${C.done} · falliti ${C.failed}.</p>${act || '<p class="dim">Nessun contratto attivo.</p>'}</div>
   <div class="panel"><h2>OFFERTE (${C.offers.length})</h2>${off || '<p class="dim">Nessuna offerta al momento: ne arriveranno presto.</p>'}</div>`;
 }
+/* ---------- simulatore di battaglia ---------- */
+const SIM = { a: {}, d: {}, ta: null, td: { w: 0, s: 0, a: 0 }, note: '', res: null, mulOn: true };
+function simSide(side) { return Object.keys(E.UNITS).filter(id => side === 'd' || E.UNITS[id].kind === 'ship'); }
+function simTab() {
+  const ta = SIM.ta || E.playerTech(st), row = (side, id) => `<tr><td>${ico(id, 2)} ${E.nameOf(id)}</td><td><input type="number" min="0" id="sim-${side}-${id}" data-in="simu" data-s="${side}" data-id="${id}" value="${SIM[side][id] || 0}" style="width:90px"></td></tr>`;
+  const tech = (side, t) => ['w', 's', 'a'].map((k, i) => `<label class="dim">${['Armi', 'Scudi', 'Corazza'][i]}</label> <input type="number" min="0" max="30" id="simt-${side}-${k}" data-in="simt" data-s="${side}" data-k="${k}" value="${t[k]}" style="width:56px">`).join(' ');
+  const col = (side, title) => `<div class="panel" style="flex:1;min-width:250px"><h2>${title}</h2><div class="row" style="flex-wrap:wrap">${tech(side, side === 'a' ? ta : SIM.td)}</div><div class="tw"><table>${simSide(side).map(id => row(side, id)).join('')}</table></div></div>`;
+  const R = SIM.res, pc = v => Math.round(100 * v / R.runs) + '%';
+  const ids = R ? [...new Set([...Object.keys(R.a0), ...Object.keys(R.d0)])] : [];
+  const res = R ? `<div class="panel"><h2>RISULTATO · ${R.runs} SIMULAZIONI</h2><p>Vittoria attaccante <b class="good">${pc(R.a)}</b> · difensore <b class="bad">${pc(R.d)}</b> · pareggio <b>${pc(R.draw)}</b> · durata media ${R.rounds.toFixed(1)} round su 6</p><p class="dim">Perdite medie: attaccante ${fmt(R.aLostV)} risorse · difensore ${fmt(R.dLostV)} risorse. Ogni battaglia ha un po' di casualità, quindi i valori sono medie.</p><div class="tw"><table><tr><th>UNITÀ</th><th>ATTACCANTE (inizio → superstiti medi)</th><th>DIFENSORE</th></tr>${ids.map(id => `<tr><td>${ico(id, 2)} ${E.nameOf(id)}</td><td>${R.a0[id] || 0} → ${(R.aLeft[id] || 0).toFixed(1)}</td><td>${R.d0[id] || 0} → ${(R.dLeft[id] || 0).toFixed(1)}</td></tr>`).join('')}</table></div></div>` : '';
+  return `<div class="panel"><h2>SIMULATORE DI BATTAGLIA</h2><p class="dim">Prova uno scontro senza rischi: nulla viene speso e lo stato di gioco non cambia. ${SIM.note ? `<br><b class="warn">${esc(SIM.note)}</b>` : ''}</p><div class="row" style="flex-wrap:wrap"><button class="btn sm" data-act="simrun">SIMULA</button><button class="btn sm ghost" data-act="simmine">Usa la flotta di ${esc(P().name)}</button><button class="btn sm ghost" data-act="simclear">Azzera</button><label class="dim"><input type="checkbox" id="sim-mul" data-in="simmul" ${SIM.mulOn ? 'checked' : ''}> bonus Ammiraglio di ${esc(P().name)}</label></div></div>
+  <div class="row" style="align-items:flex-start;flex-wrap:wrap">${col('a', 'ATTACCANTE')}${col('d', 'DIFENSORE')}</div>${res}`;
+}
+function simFill(side, units) { SIM[side] = {}; for (const id in units) if (E.UNITS[id] && units[id] > 0) SIM[side][id] = Math.floor(units[id]); }
 function routesTab() {
   const pls = st.planets, label = p => `${esc(p.name)} [${p.g}:${p.s}:${p.p}]${p.moon ? ' (luna)' : ''}`;
   if (!ui.rt) ui.rt = { from: ui.sel, to: 0, res: { m: 1, c: 1, d: 0 }, keep: 50, every: 6, min: 10000, ship: 'auto', chk: 1 };
@@ -544,7 +558,7 @@ function empTab() {
 }
 
 /* ---------- render ---------- */
-const TAB_FN = { ctr: ctrTab, rel: relTab, rte: routesTab, col: colTab, mkt: mktTab, camp: campTab, ach: achTab, thr: thrTab, over: overTab, build: buildTab, res: resTab, yard: () => unitTab(E.YARD_IDS, 'CANTIERE SPAZIALE'), def: () => unitTab(E.DEF_IDS, 'DIFESE PLANETARIE'), fleet: fleetTab, map: mapTab, rep: repTab, emp: empTab };
+const TAB_FN = { sim: simTab, ctr: ctrTab, rel: relTab, rte: routesTab, col: colTab, mkt: mktTab, camp: campTab, ach: achTab, thr: thrTab, over: overTab, build: buildTab, res: resTab, yard: () => unitTab(E.YARD_IDS, 'CANTIERE SPAZIALE'), def: () => unitTab(E.DEF_IDS, 'DIFESE PLANETARIE'), fleet: fleetTab, map: mapTab, rep: repTab, emp: empTab };
 function renderMain() {
   const a = document.activeElement, id = a && a.id, ss = a && a.selectionStart;
   if (ui.tab === 'rep') ui.seen = st.reports.length ? st.reports[0].id : ui.seen;
@@ -634,6 +648,12 @@ function act(a, d, el) {
     case 'colnone': ui.cs = {}; return renderMain();
     case 'coldng': ui.cs = {}; for (const x of colRows()) if (x.rk[2] < 2) ui.cs[x.p.id] = true; return renderMain();
     case 'colsort': ui.colSort = d.k; return renderMain();
+    case 'simrun': { const mul = SIM.mulOn ? E.admMul(pl) : 1, ta = SIM.ta || E.playerTech(st); SIM.res = E.simulate({ units: SIM.a, tech: ta, mul }, { units: SIM.d, tech: SIM.td }, 100, (Date.now() & 0xffff) + 1); return renderMain(); }
+    case 'simmine': simFill('a', pl.fleet); return renderMain();
+    case 'simclear': SIM.a = {}; SIM.d = {}; SIM.res = null; SIM.note = ''; SIM.td = { w: 0, s: 0, a: 0 }; SIM.ta = null; return renderMain();
+    case 'simspy': { const r = st.reports.find(x => x.id === +d.id); if (!r || !r.intel) return; const it = r.intel; simFill('a', pl.fleet); const D = Object.assign({}, it.fleet || {}); for (const k in (it.def || {})) D[k] = (D[k] || 0) + it.def[k]; simFill('d', D);
+      SIM.td = Object.assign({}, it.tech || E.pirateBase(it.level).tech); SIM.ta = null; SIM.res = null;
+      SIM.note = `Difensore precaricato dallo spionaggio ${it.key} (avamposto livello ${it.level})` + (!it.fleet ? ': flotta non rilevata' : !it.def ? ': difese non rilevate' : '') + (!it.tech ? '; tecnologie stimate dal livello' : '') + '.'; return setTab('sim'); }
     case 'ctacc': r = E.ctAccept(st, +d.id); if (!r.ok) toast(r.err, true); return renderAll();
     case 'ctab': E.ctAbandon(st, +d.id); return renderAll();
     case 'ctdel': r = E.ctDeliver(st, +d.id, pl.id); toast(r.ok ? `Consegnati ${r.n}` : r.err, !r.ok); return renderAll();
@@ -676,6 +696,8 @@ document.addEventListener('input', e => {
   if (k === 'qty') { ui.qty[t.dataset.id] = Math.max(1, Math.min(5000, Math.floor(+t.value) || 1)); tickDyn(); }
   else if (k === 'fship') { F.ships[t.dataset.id] = Math.max(0, Math.min(pl.fleet[t.dataset.id] || 0, Math.floor(+t.value) || 0)); updFleetSummary(); }
   else if (k === 'ft') { F[t.dataset.k] = Math.floor(+t.value) || 1; updFleetSummary(); }
+  else if (k === 'simu') { const n = Math.max(0, Math.min(99999, Math.floor(+t.value) || 0)); if (n) SIM[t.dataset.s][t.dataset.id] = n; else delete SIM[t.dataset.s][t.dataset.id]; }
+  else if (k === 'simt') { const v = Math.max(0, Math.min(30, Math.floor(+t.value) || 0)); if (t.dataset.s === 'a') SIM.ta = Object.assign({}, SIM.ta || E.playerTech(st), { [t.dataset.k]: v }); else SIM.td[t.dataset.k] = v; }
   else if (k === 'fcargo') { F.cargo[t.dataset.k] = Math.max(0, Math.floor(+t.value) || 0); updFleetSummary(); }
   else if (k === 'rename') { pl.name = t.value.slice(0, 22) || pl.name; renderSide(); }
   else if (k === 'rtnum') { ui.rt[t.dataset.k] = Math.max(0, Math.floor(+t.value) || 0); }
@@ -683,7 +705,8 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target, k = t.dataset && t.dataset.in; if (!k) return;
-  if (k === 'ftype') { F.type = t.value; updFleetSummary(); }
+  if (k === 'simmul') SIM.mulOn = t.checked;
+  else if (k === 'ftype') { F.type = t.value; updFleetSummary(); }
   else if (k === 'fm') { F.m = t.value === '1'; updFleetSummary(); }
   else if (k === 'fjt') F.jt = +t.value;
   else if (k === 'fspd') { F.spd = +t.value; updFleetSummary(); }
