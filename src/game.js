@@ -622,8 +622,8 @@ function act(a, d, el) {
     case 'massgo': toast(`${E.BLD[ui.massSel].n}: accodato su ${E.massBuild(st, ui.massSel, colIds())} colonie`); return renderAll();
     case 'research': r = E.enqueueResearch(st, pl.id, d.id); if (!r.ok) toast(r.err, 1); return renderAll();
     case 'crs': E.cancelResearch(st); return renderAll();
-    case 'unit': r = E.enqueueUnit(st, pl.id, d.id, ui.qty[d.id] || 1); if (!r.ok) toast(r.err, 1); return renderAll();
-    case 'max': ui.qty[d.id] = Math.max(1, E.maxAffordable(st, pl, d.id)); return renderAll();
+    case 'unit': if (Date.now() - (ui.maxAt || 0) < 600) return; r = E.enqueueUnit(st, pl.id, d.id, ui.qty[d.id] || 1); if (!r.ok) toast(r.err, 1); return renderAll();
+    case 'max': { ui.qty[d.id] = Math.max(1, E.maxAffordable(st, pl, d.id)); ui.maxAt = Date.now(); const inp = $('#q-' + d.id); if (inp) inp.value = ui.qty[d.id]; return tickDyn(); }
     case 'cunit': E.cancelUnit(st, pl.id, +d.i); return renderAll();
     case 'fmax': F.ships[d.id] = pl.fleet[d.id] || 0; { const i = $('#fs-' + d.id); if (i) i.value = F.ships[d.id]; } return updFleetSummary();
     case 'fpre': if (d.type === 'expedition') F.type = 'expedition'; prefill(d.type === 'none' ? 'x' : d.type); return renderMain();
@@ -654,8 +654,8 @@ function act(a, d, el) {
     case 'simspy': { const r = st.reports.find(x => x.id === +d.id); if (!r || !r.intel) return; const it = r.intel; simFill('a', pl.fleet); const D = Object.assign({}, it.fleet || {}); for (const k in (it.def || {})) D[k] = (D[k] || 0) + it.def[k]; simFill('d', D);
       SIM.td = Object.assign({}, it.tech || E.pirateBase(it.level).tech); SIM.ta = null; SIM.res = null;
       SIM.note = `Difensore precaricato dallo spionaggio ${it.key} (avamposto livello ${it.level})` + (!it.fleet ? ': flotta non rilevata' : !it.def ? ': difese non rilevate' : '') + (!it.tech ? '; tecnologie stimate dal livello' : '') + '.'; return setTab('sim'); }
-    case 'ctacc': r = E.ctAccept(st, +d.id); if (!r.ok) toast(r.err, true); return renderAll();
-    case 'ctab': E.ctAbandon(st, +d.id); return renderAll();
+    case 'ctacc': r = E.ctAccept(st, +d.id); toast(r.ok ? 'Contratto accettato: lo trovi in cima, tra gli attivi' : r.err, !r.ok); renderAll(); window.scrollTo(0, 0); { const m = $('#main'); if (m) m.scrollTop = 0; } return;
+    case 'ctab': E.ctAbandon(st, +d.id); toast('Contratto abbandonato'); return renderAll();
     case 'ctdel': r = E.ctDeliver(st, +d.id, pl.id); toast(r.ok ? `Consegnati ${r.n}` : r.err, !r.ok); return renderAll();
     case 'releq': r = E.relEquip(st, +d.id); if (!r.ok) toast(r.err, true); return renderAll();
     case 'relun': E.relUnequip(st, +d.id); return renderAll();
