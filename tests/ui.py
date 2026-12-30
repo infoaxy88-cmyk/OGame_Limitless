@@ -48,6 +48,7 @@ with sync_playwright() as p:
     ok(pg.evaluate("document.querySelector('#sim-a-n_bc').value") == '15', 'Simulatore: attaccante precaricato con la flotta del pianeta')
     pg.evaluate("document.querySelector('[data-act=simrun]').click()")
     ok('RISULTATO' in pg.inner_text('#main') and 'Vittoria attaccante' in pg.inner_text('#main'), 'Simulatore: risultato mostrato')
+    pg.evaluate("__game.act('help',{},null)"); _h = pg.inner_text('#modal'); ok('Bronzo a 20, Argento a 43, Oro a 65, Platino a 85' in _h, 'Guida: soglie dei gradi coerenti con il motore'); pg.evaluate("document.querySelector('#modal').hidden=true")
     pg.evaluate("()=>{const h=__game.st().planets[0];h.b.bs=10;h.b.bm=10;h.b.by=3;__game.st().tech.tla=3;__game.st().tech.ten=1;h.res={m:5e5,c:5e5,d:5e5};__game.act('tab',{id:'def'})}")
     pg.evaluate("document.querySelector('[data-act=max][data-id=d_ll]').click()"); pg.evaluate("document.querySelector('[data-act=unit][data-id=d_ll]').click()")
     ok(pg.evaluate("__game.st().planets[0].sq.length") == 0, 'Difese: MAX non mette in produzione (anche con doppio clic)')
