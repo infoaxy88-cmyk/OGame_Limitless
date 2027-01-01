@@ -4,10 +4,11 @@
    così si può misurare quanto dura davvero la campagna. */
 const fs = require('fs');
 const E = require(fs.existsSync(__dirname + '/../src/engine.js') ? '../src/engine.js' : '../engine.js');
-const seed = +process.argv[2] || 7, HOURS = +process.argv[3] || 1500, mode = process.argv[4] || 'full', MAXP = +process.argv[5] || 16, quiet = process.argv.includes('-q');
+const seed = +process.argv[2] || 7, HOURS = +process.argv[3] || 1500, mode = process.argv[4] || 'full', MAXP = +process.argv[5] || 16, quiet = process.argv.includes('-q'), ADV = !process.argv.includes('--base');
+// con --base usa solo la tecnologia di base; di default ricerca anche ionica, iperspazio, plasma e costruisce navi evolute
 const st = E.newGame(seed), t0 = Date.now(), GAL = [1, 2, 3];
 const stat = { colSent: 0, colOk: 0, atk: 0, atkWin: 0, spy: 0, lost: 0 };
-const WARSHIPS = ['n_bs', 'n_cr', 'n_fp', 'n_fl'], NOWAR = new Set(['n_sp', 'n_cl', 'n_cp', 'n_col', 'n_rc']);
+const WARSHIPS = ADV ? ['n_dst', 'n_ds', 'n_bs', 'n_cr', 'n_fp', 'n_fl'] : ['n_bs', 'n_cr', 'n_fp', 'n_fl'], NOWAR = new Set(['n_sp', 'n_cl', 'n_cp', 'n_col', 'n_rc']);
 const reserve = new Map();
 const hubOf = g => st.planets.find(p => !p.moon && p.g === g), isHub = pl => hubOf(pl.g) === pl;
 const cap = (pl, k) => E.capOf(pl, k);
@@ -26,8 +27,8 @@ function econ(pl, home) {
   if (r.genE < r.useE * 1.02) { const i = E.buildInfo(st, pl, 'bs'); if (i.ok) return E.enqueueBuild(st, pl.id, 'bs'); if (i.why === 'Risorse insufficienti') return waitFor(pl, i.cost); }
   add('bm', 1); add('bc', 0.75); add('bd', 0.55, M >= 3);
   add('bs', 0.9, pl.b.bs < M * 1.1 + 2);
-  add('br', 0.5, M >= 4 && (pl.b.br || 0) < 10); add('by', 0.45, M >= 5 && (pl.b.by || 0) < 9);
-  add('bl', home ? 0.55 : 0.3, M >= 3 && (pl.b.bl || 0) < (home ? 12 : 4));
+  add('br', 0.5, M >= 4 && (pl.b.br || 0) < 10); add('by', 0.45, M >= 5 && (pl.b.by || 0) < (ADV ? 12 : 9));
+  add('bl', home ? 0.55 : 0.3, M >= 3 && (pl.b.bl || 0) < (home ? (ADV ? 14 : 12) : 4));
   for (const [id, k] of [['sm', 'm'], ['sc', 'c'], ['sd', 'd']]) if (pl.res[k] > 0.85 * cap(pl, k)) add(id, 3);
   if (!cands.length) return; cands.sort((a, b) => a.score - b.score);
   for (const c of cands) { if (c.i.ok) return E.enqueueBuild(st, pl.id, c.id); if (['bm', 'bc', 'bd', 'bs'].includes(c.id)) return waitFor(pl, c.i.cost); /* aspetta le risorse per le miniere */ }
@@ -35,9 +36,10 @@ function econ(pl, home) {
 
 /* ---- ricerca ---- */
 const RTARGET = [['tco', 2], ['tcm', 3], ['tim', 3], ['tsp', 4], ['tar', 3], ['twe', 3], ['tsh', 3], ['ten', 4], ['tla', 4], ['tim', 5], ['tcm', 5], ['tco', 5], ['tas', 3], ['tsp', 6], ['tar', 6], ['twe', 6], ['tsh', 6], ['tcm', 8], ['tio', 3], ['tas', 6], ['tim', 7], ['tsp', 8], ['tla', 8], ['tar', 9], ['twe', 9], ['thy', 3]];
+const RADV = [['tio', 5], ['ten', 8], ['thy', 5], ['tla', 10], ['thd', 6], ['twe', 11], ['tsh', 11], ['tar', 11], ['tpl', 5], ['tla', 12], ['thd', 7], ['twe', 14], ['tsh', 14], ['tar', 14], ['tpl', 7], ['thy', 6]];
 function research(home) {
   if (st.rq.length >= 1) return;
-  for (const [id, lvl] of RTARGET) {
+  for (const [id, lvl] of (ADV ? RTARGET.concat(RADV) : RTARGET)) {
     if ((st.tech[id] || 0) >= lvl) continue; const i = E.researchInfo(st, id, home);
     if (i.ok) return E.enqueueResearch(st, home.id, id);
     if (i.why === 'Risorse insufficienti') { const r = reserve.get(home.id) || [0, 0, 0]; reserve.set(home.id, r.map((x, k) => x + i.cost[k])); return; }
@@ -104,8 +106,18 @@ function attacks() {
       for (const x of srcs.slice(0, 1)) {
         if (E.valueOf(x.f) < 0.6 * E.valueOf(D)) break;
         if (++sims > 4) return;
-        const sim = E.simulate({ units: x.f, tech: E.playerTech(st), mul: 1 }, { units: D, tech: E.pirateBase(o.level).tech }, 8, 99);
-        if (sim.a / sim.runs >= (exact ? 0.9 : 0.97)) { const r = E.sendFleet(st, x.p.id, x.f, o, 'attack', 100); if (r.ok) { stat.atk++; break; } }
+        // usa le navi più pregiate per prime e solo quante ne servono: il carburante di tutta la flotta può superare il deuterio disponibile
+        const types = Object.keys(x.f).sort((a, b) => E.valueOf({ [b]: 1 }) - E.valueOf({ [a]: 1 })), tech = E.pirateBase(o.level).tech;
+        let sent = false;
+        for (let k = 1; k <= types.length && !sent; k++) {
+          let F1 = Object.fromEntries(types.slice(0, k).map(t => [t, x.f[t]])), fi = E.flightInfo(st, F1, x.p, o, 100);
+          if (fi.fuel > x.p.res.d * 0.9) { // scala il gruppo per stare nel carburante disponibile
+            const q = x.p.res.d * 0.9 / fi.fuel; F1 = Object.fromEntries(Object.entries(F1).map(([t, n]) => [t, Math.floor(n * q)]).filter(e => e[1] > 0)); if (!Object.keys(F1).length) break;
+          }
+          if (E.valueOf(F1) < 0.6 * E.valueOf(D)) continue;
+          const sim = E.simulate({ units: F1, tech: E.playerTech(st), mul: 1 }, { units: D, tech }, 8, 99);
+          if (sim.a / sim.runs >= (exact ? 0.9 : 0.97)) { const r = E.sendFleet(st, x.p.id, F1, o, 'attack', 100); if (r.ok) { stat.atk++; sent = true; } }
+        }
       }
     }
   }
