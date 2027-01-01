@@ -48,7 +48,7 @@ with sync_playwright() as p:
     ok(pg.evaluate("document.querySelector('#sim-a-n_bc').value") == '15', 'Simulatore: attaccante precaricato con la flotta del pianeta')
     pg.evaluate("document.querySelector('[data-act=simrun]').click()")
     ok('RISULTATO' in pg.inner_text('#main') and 'Vittoria attaccante' in pg.inner_text('#main'), 'Simulatore: risultato mostrato')
-    pg.evaluate("()=>{const h=__game.st().planets[0];h.b.bm=10;h.res.m=1000;document.querySelector('#modal').hidden=true;__game.act('tab',{id:'emp'})}")
+    pg.evaluate("()=>{const h=__game.st().planets[0];h.b.bm=10;h.b.bs=20;h.res={m:1000,c:1000,d:1000};__game.ui.speed=1000;__game.ui.paused=false;document.querySelector('#modal').hidden=true;document.activeElement.blur();__game.act('tab',{id:'emp'})}")
     _v1 = pg.inner_text('#main'); pg.wait_for_timeout(2200); _v2 = pg.inner_text('#main')
     ok(_v1 != _v2, 'Impero: i valori si aggiornano da soli ogni secondo')
     pg.evaluate("__game.act('help',{},null)"); _h = pg.inner_text('#modal'); ok('Bronzo a 20, Argento a 43, Oro a 65, Platino a 85' in _h, 'Guida: soglie dei gradi coerenti con il motore'); pg.evaluate("document.querySelector('#modal').hidden=true")
