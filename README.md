@@ -81,7 +81,7 @@ Servono solo Node.js (nessuna dipendenza).
 
 ```
 node tests/scenario.js                  # spia, attacco, colonizzazione, trasporto, determinismo, catch-up di 30 giorni
-node tests/bot.js 7 1500 full 12        # partita automatica: seed, ore di gioco, modalità, colonie massime
+node tests/bot.js 7 9000 full 16        # partita automatica: seme, ore di gioco, modalità (full/eco), colonie massime; si espande anche nelle galassie 2 e 3 e misura la durata della campagna (-q per l'output ridotto)
 node tests/sim.js 7 12000 14            # giocatore-bot completo: economia, colonie, comandanti, mercato, attacchi, campagna
 TUNE='{"capMax":20}' node tests/sim.js  # prova di altri parametri di bilanciamento
 ```
