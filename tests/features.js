@@ -171,7 +171,8 @@ st.tech.tpl = 0; E.advance(st, st.t + 1); const m0 = E.rates(st, h).ph.m; st.tec
   ok(!E.buildInfo(stt, h, 'bt').ok, 'Terraformer richiede Fabbrica di naniti ed Energetica 12');
   const f0 = E.fieldsOf(h); h.b.bt = 3; ok(E.fieldsOf(h) === f0 + 15, 'Ogni livello aggiunge 5 campi');
   h.b.bm = 4; ok(E.usedFields(h) === 4, 'Il Terraformer non occupa campi');
-  h.b.bt = 0; h.b.bn = 1; stt.tech.ten = 12; h.res = { m: 0, c: 1e6, d: 1e6 }; const bi = E.buildInfo(stt, h, 'bt'); ok(bi.ok && bi.cost[0] === 0 && bi.cost[1] === 50000 && bi.cost[2] === 100000, 'Costo 0/50.000/100.000');
+  h.b.bt = 0; h.b.bn = 1; stt.tech.ten = 12; h.res = { m: 0, c: 1e6, d: 1e6 }; const bi = E.buildInfo(stt, h, 'bt'); ok(bi.ok && bi.cost[0] === 0 && bi.cost[1] === 12500 && bi.cost[2] === 25000, 'Costo iniziale 0/12.500/25.000');
+  h.b.bt = 2; const b2 = E.buildInfo(stt, h, 'bt'); ok(b2.cost[1] === Math.floor(12500 * 1.69) && b2.cost[2] === Math.floor(25000 * 1.69), 'Costo +30% per livello');
   h.b.bm = 0; while (E.usedFields(h) < E.fieldsOf(h)) h.b.sm = (h.b.sm || 0) + 1; ok(E.buildInfo(stt, h, 'bt').ok, 'Si costruisce anche a pianeta pieno');
 }
 
