@@ -8,7 +8,7 @@ const TYPES = { attack: 'Attacco', spy: 'Spionaggio', colonize: 'Colonizzazione'
 const TABS = [['over', 'Panoramica'], ['build', 'Edifici'], ['res', 'Ricerca'], ['yard', 'Cantiere'], ['def', 'Difese'], ['fleet', 'Flotte'], ['map', 'Mappa'], ['thr', 'Minacce'], ['rep', 'Rapporti'], ['emp', 'Impero'], ['col', 'Colonie'], ['rte', 'Rotte'], ['ctr', 'Contratti'], ['rel', 'Reliquie'], ['ach', 'Achievement'], ['mkt', 'Mercato'], ['camp', 'Campagna'], ['sim', 'Simulatore']];
 const WAR = ['n_fl', 'n_fp', 'n_cr', 'n_bs', 'n_bc', 'n_bm', 'n_ds', 'n_dst'];
 
-let st, last = Date.now(), lastVer = -1, saveAt = 0, pending = false, pressing = false;
+let st, last = Date.now(), lastVer = -1, saveAt = 0, pending = false, pressing = false, liveAt = 0;
 const ui = { achF: 'all', theme: 'dark', repF: 'all', mapP: 0, massLvl: 5, massQ: 10, massU: 'd_rl', tab: 'over', sel: 1, speed: 100, paused: false, mapG: 1, mapS: 25, open: {}, qty: {}, seen: 0, massSel: 'bm', welcomed: false, tr: { give: 'm', get: 'd', amt: 10000 }, cs: {}, colSort: 'name', colFlt: 'all' };
 const F = { m: false, jt: 0, ships: {}, g: 1, s: 27, p: 5, type: 'attack', spd: 100, cargo: { m: 0, c: 0, d: 0 } };
 
@@ -757,6 +757,7 @@ function frame() {
   if (!ui.paused && dr > 0) E.advance(st, st.t + (dr > 5 ? dr * Math.min(ui.speed, 10) : dr * ui.speed));
   renderHud();
   if (st.ver !== lastVer) { renderAlerts(); renderSide(); renderTabs(); renderLog(); maybeMain(); lastVer = st.ver; }
+  if (ui.tab === 'emp' && now - liveAt >= 1000) { liveAt = now; maybeMain(); }
   tickDyn();
   if (now - achAt > 1000) { achAt = now; checkAch(); checkNews(); }
   if (now - saveAt > 8000) { saveAt = now; save(); }
